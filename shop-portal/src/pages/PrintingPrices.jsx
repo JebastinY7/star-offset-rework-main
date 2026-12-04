@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 import VisitingCardSetup from "../components/VisitingCardSetup";
+import InvitationSetup from "../components/InvitationSetup";
 
 const PAGE_SIZE = 9;
 const KINDS = [
@@ -34,6 +35,7 @@ export default function PrintingPrices() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [selectedVisitingService, setSelectedVisitingService] = useState(null);
+  const [selectedInvitationService, setSelectedInvitationService] = useState(null);
   const [services, setServices] = useState(null); // null = loading
   const [error, setError] = useState("");
 
@@ -76,10 +78,15 @@ export default function PrintingPrices() {
       name: "Visiting Card", description: "Digital or Offset printing with custom specifications",
       from_price: null, searchTerms: "visiting card business card digital offset print",
     };
-    const list = [...printGroup, visitingCard, ...others].filter((s) => {
+    const invitation = {
+      key: "invitation", type: "invitation", kind: "digital", id: 0,
+      name: "Invitation", description: "Digital invitation printing with size, side and lamination options",
+      from_price: null, searchTerms: "invitation wedding card invite digital printing",
+    };
+    const list = [...printGroup, visitingCard, invitation, ...others].filter((s) => {
       const matchesKind = !kind || (s.type === "printing-group"
         ? printItems.some((item) => item.kind === kind)
-        : s.type === "visiting-card" ? ["normal", "digital"].includes(kind) : s.kind === kind);
+        : (s.type === "visiting-card" || s.type === "invitation") ? ["normal", "digital"].includes(kind) : s.kind === kind);
       const searchable = `${s.name || ""} ${s.searchTerms || ""}`.toLowerCase();
       return matchesKind && (!term || searchable.includes(term) ||
         (s.type === "printing-group" && ["bw", "b&w", "black and white", "black white", "bond", "inkjet", "laser", "colour", "color"].some((alias) => term.includes(alias))));
@@ -117,6 +124,19 @@ export default function PrintingPrices() {
         ))}
       </div>
 
+      {selectedInvitationService && (
+        <section className="card" style={{ marginBottom: 20 }}>
+          <div className="dash-h-row"><h2 className="dash-h">Invitation configuration</h2>
+            <button type="button" className="btn-link" onClick={() => setSelectedInvitationService(null)}>Cancel</button></div>
+          <InvitationSetup title="Configure Invitation" addLabel="Continue to Place Order" priceType="shop" priceEndpoint="/shop/invitation-price/" shopDisplay
+            onAdd={(item) => {
+              const inv = item.invitation;
+              const query = new URLSearchParams({ service: "invitation", invitation: "1", method: inv.method, size: inv.size,
+                sides: inv.sides, lamination: inv.lamination, qty: String(inv.qty), jobs: String(inv.jobs || 1) });
+              navigate(`/orders/new?${query.toString()}`);
+            }} />
+        </section>
+      )}
       {selectedVisitingService && (
         <section className="card" style={{ marginBottom: 20 }}>
           <div className="dash-h-row">
@@ -129,7 +149,7 @@ export default function PrintingPrices() {
               const vc = item.visitingCard;
               const query = new URLSearchParams({
                 service: "visiting-card",
-                visiting_card: "1", method: vc.method, gsm: vc.gsm, size: vc.size,
+                visiting_card: "1", method: vc.method,
                 lamination: vc.lamination, sides: vc.sides, qty: String(vc.qty), jobs: String(vc.jobs || 1),
                 design: vc.design, design_notes: vc.designNotes || "",
               });
@@ -160,6 +180,8 @@ export default function PrintingPrices() {
             <div className="from">{s.from_price != null ? <>From <b>{money(s.from_price)}</b></> : <span className="muted">Price varies by options</span>}</div>
             {s.type === "visiting-card" ? (
               <button type="button" className="btn-link" onClick={() => { setSelectedVisitingService(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>View Price &amp; Configure <Icon name="arrow" size={16} /></button>
+            ) : s.type === "invitation" ? (
+              <button type="button" className="btn-link" onClick={() => { setSelectedInvitationService(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>View Price &amp; Configure <Icon name="arrow" size={16} /></button>
             ) : s.name.trim().toLowerCase() === "visiting card" ? (
               <button type="button" className="btn-link" onClick={() => { setSelectedVisitingService(s); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                 Configure <Icon name="arrow" size={16} />

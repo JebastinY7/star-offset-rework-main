@@ -34,6 +34,7 @@ from .shop_portal_api import IsShopUser
 from .shop_pricing_api import _qty, describe, estimate_for
 from .shop_requests_api import MAX_ITEMS, _clean
 from .visiting_card_pricing import calculate_visiting_card_price
+from .invitation_pricing import calculate_invitation_price
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,32 @@ def shop_order_email(request):
     lines, rows, total, any_price = [], [], Decimal(0), False
     for n, raw in enumerate(raw_items, start=1):
         raw_params = raw.get("params") if isinstance(raw, dict) and isinstance(raw.get("params"), dict) else {}
-        if raw_params.get("kind") == "visiting":
+        if raw_params.get("kind") == "invitation":
+            invitation = raw_params.get("invitation") or {}
+            try:
+                qty = int(invitation.get("qty") or raw.get("qty") or 0)
+                price_result = calculate_invitation_price(
+                    size=invitation.get("size"), sides=invitation.get("sides"), qty=qty,
+                    lamination=invitation.get("lamination", "Without Lamination"),
+                    price_type="shop", method=invitation.get("method", "digital"),
+                    jobs=invitation.get("jobs", 1),
+                )
+            except (TypeError, ValueError) as exc:
+                return Response({"error": f"Item {n}: {exc}"}, status=400)
+            name = "Invitation"
+            spec = [
+                {"label": "Printing Type", "value": str(invitation.get("method") or "digital").title()},
+                {"label": "Size", "value": str(invitation.get("size") or "")},
+                {"label": "Print Variant", "value": "Single Side" if invitation.get("sides") == "single" else "Double Side"},
+                {"label": "Lamination", "value": str(invitation.get("lamination") or "Without Lamination")},
+            ]
+            if str(invitation.get("method") or "digital").lower() == "offset":
+                spec.append({"label": "Jobs", "value": str(invitation.get("jobs") or 1)})
+            params = {"kind": "invitation", "qty": qty, "invitation": invitation}
+            est = Decimal(price_result["total"])
+            total += est
+            any_price = True
+        elif raw_params.get("kind") == "visiting":
             vc = raw_params.get("visiting_card") or {}
             try:
                 qty = int(vc.get("qty") or raw.get("qty") or 0)
@@ -94,11 +120,6 @@ def shop_order_email(request):
             spec = raw.get("spec") if isinstance(raw, dict) and isinstance(raw.get("spec"), list) else []
             if not spec:
                 spec = [{"label": "Printing Method", "value": str(vc.get("method") or "").title()}]
-                if vc.get("method") != "offset":
-                    spec.extend([
-                        {"label": "GSM", "value": vc.get("gsm", "")},
-                        {"label": "Size", "value": vc.get("size", "")},
-                    ])
                 spec.extend([
                     {"label": "Print Variant", "value": "Single side" if vc.get("sides") == "single" else "Double side"},
                     {"label": "Lamination", "value": vc.get("lamination", "Without Lamination")},
@@ -148,7 +169,7 @@ def shop_order_email(request):
                     {"label": "Language", "value": language}]
             if notes:
                 spec.append({"label": "DTP Instructions", "value": notes})
-        if params["kind"] != "visiting":
+        if params["kind"] not in ("visiting", "invitation"):
             price = estimate_for(params)
             est = price["estimate"] if price["available"] else None
             if est is None:

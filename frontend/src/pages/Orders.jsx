@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import { useAuth } from "../AuthContext";
 import Icon from "../components/Icon";
@@ -28,14 +28,16 @@ const QUICK = [["", "All Orders"], ["pending", "Pending"], ["progress", "In Prog
 
 export default function Orders() {
   const { user } = useAuth();
-  const [sp] = useSearchParams();
+  // page + filters live in the URL (?page=2&status=pending ...), so View / Edit / Back return to the same view
+  const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const [rows, setRows] = useState([]);
   const [count, setCount] = useState(0);
   const [summary, setSummary] = useState({ total: 0, pending: 0, progress: 0, completed: 0, overdue: 0 });
-  const [page, setPage] = useState(Number(sp.get("page")) || 1); // the edit screen sends us back to the same page
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [delivery, setDelivery] = useState("");
+  const page = Math.max(1, Number(sp.get("page")) || 1);
+  const q = sp.get("q") || "";
+  const status = sp.get("status") || "";
+  const delivery = sp.get("delivery") || "";
   const [open, setOpen] = useState(null);       // order id whose details row is expanded
   const [menu, setMenu] = useState(null);       // { order, top, right } for the "more" dropdown
   const [confirm, setConfirm] = useState(null); // { type: "delete" | "cancel" | "whatsapp", order }
@@ -43,15 +45,25 @@ export default function Orders() {
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
 
+  const patch = useCallback((changes) => {
+    setSp((prev) => {
+      const n = new URLSearchParams(prev);
+      Object.entries(changes).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k)));
+      return n;
+    }, { replace: true });
+  }, [setSp]);
+  const setPage = (p) => patch({ page: p > 1 ? String(p) : "" });
+  const back = location.pathname + location.search; // the child screens return here
+
   const load = useCallback(() => {
     api.get("/orders/", { params: { page, q, status, delivery } })
       .then((r) => { setRows(r.data.results); setCount(r.data.count); setSummary(r.data.summary); })
       .catch((e) => {
         // asking for a page that no longer exists (e.g. after deleting the last row of it)
-        if (e?.response?.status === 404 && page > 1) setPage(page - 1);
+        if (e?.response?.status === 404 && page > 1) patch({ page: page - 1 > 1 ? String(page - 1) : "" });
         else setMsg(errorText(e));
       });
-  }, [page, q, status, delivery]);
+  }, [page, q, status, delivery, patch]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   // close the "more" dropdown on any outside click / scroll / resize
@@ -100,7 +112,7 @@ export default function Orders() {
   const from = count === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, count);
   const filtered = Boolean(q || status || delivery);
-  const setStatusFilter = (v) => { setStatus(v); setPage(1); };
+  const setStatusFilter = (v) => patch({ status: v, page: "" });
 
   return (
     <>
@@ -109,7 +121,7 @@ export default function Orders() {
           <h1>Orders</h1>
           <p className="muted">Manage print jobs, production status and delivery.</p>
         </div>
-        <Link to="/orders/new"><button className="primary big">+ Create New Order</button></Link>
+        <Link to="/orders/new" state={{ from: back }}><button className="primary big">+ Create New Order</button></Link>
       </div>
 
       <div className="od-stats">
@@ -133,20 +145,20 @@ export default function Orders() {
         <div className="od-filter-row">
           <div className="search-box">
             <Icon name="search" size={16} />
-            <input placeholder="Search order / customer / mobile / work" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+            <input placeholder="Search order / customer / mobile / work" value={q} onChange={(e) => patch({ q: e.target.value, page: "" })} />
           </div>
           <select value={status} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All Status</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             <option value="overdue">Overdue</option>
           </select>
-          <select value={delivery} onChange={(e) => { setDelivery(e.target.value); setPage(1); }}>
+          <select value={delivery} onChange={(e) => patch({ delivery: e.target.value, page: "" })}>
             <option value="">Any delivery date</option>
             <option value="today">Due today</option>
             <option value="tomorrow">Due tomorrow</option>
             <option value="week">Next 7 days</option>
           </select>
-          <button type="button" disabled={!filtered} onClick={() => { setQ(""); setStatus(""); setDelivery(""); setPage(1); }}>Clear</button>
+          <button type="button" disabled={!filtered} onClick={() => patch({ q: "", status: "", delivery: "", page: "" })}>Clear</button>
         </div>
       </div>
 
@@ -173,7 +185,7 @@ export default function Orders() {
             <tbody>
               {rows.length === 0 && <tr><td colSpan={10} className="od-empty">{filtered ? "No orders match these filters" : "No orders yet"}</td></tr>}
               {rows.map((o) => (
-                <OrderRows key={o.id} o={o} user={user} page={page} expanded={open === o.id}
+                <OrderRows key={o.id} o={o} user={user} back={back} expanded={open === o.id}
                   onToggle={() => setOpen(open === o.id ? null : o.id)}
                   onAdvance={() => advance(o)} onMenu={(e) => openMenu(e, o)} />
               ))}
@@ -231,7 +243,7 @@ export default function Orders() {
 }
 
 // One order = its table row + (optional) expanded details row
-function OrderRows({ o, user, page, expanded, onToggle, onAdvance, onMenu }) {
+function OrderRows({ o, user, back, expanded, onToggle, onAdvance, onMenu }) {
   const canBill = !o.is_billed && (o.status === "completed" || o.status === "delivered");
   const left = o.status === "delivered" || o.status === "cancelled" ? null : dayDiff(o.delivery_date);
   const hasMore = o.status === "completed" || user.is_superuser;
@@ -261,7 +273,7 @@ function OrderRows({ o, user, page, expanded, onToggle, onAdvance, onMenu }) {
           <div className="od-actions">
             {canBill && <Link to={`/billing?order_id=${o.id}`} className="bh-ico bill" data-tip="Generate bill" aria-label={`Generate bill for ${orderCode(o.id)}`}><Icon name="billing" size={16} /></Link>}
             <button type="button" className={`bh-ico view${expanded ? " on" : ""}`} data-tip={expanded ? "Hide details" : "View details"} aria-label={expanded ? "Hide details" : "View details"} aria-expanded={expanded} onClick={onToggle}><Icon name="eye" size={16} /></button>
-            {user.is_superuser && <Link to={`/orders/${o.id}/edit?page=${page}`} className="bh-ico edit" data-tip="Edit order" aria-label={`Edit ${orderCode(o.id)}`}><Icon name="edit" size={16} /></Link>}
+            {user.is_superuser && <Link to={`/orders/${o.id}/edit`} state={{ from: back }} className="bh-ico edit" data-tip="Edit order" aria-label={`Edit ${orderCode(o.id)}`}><Icon name="edit" size={16} /></Link>}
             {hasMore && <button type="button" className="bh-ico more" data-tip="More actions" aria-label="More actions" aria-haspopup="menu" onClick={onMenu}><Icon name="more" size={16} /></button>}
           </div>
         </td>
