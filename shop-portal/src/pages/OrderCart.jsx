@@ -125,6 +125,7 @@ export default function OrderCart() {
                       {(item.spec || []).map((s) => <span key={s.label}><em>{s.label}:</em> {s.value}</span>)}
                       <span><em>Quantity:</em> {Number(item.qty).toLocaleString("en-IN")}</span>
                       {item.params?.kind === "visiting" && item.params?.visiting_card?.method === "offset" && <span><em>Jobs:</em> {Number(item.params.visiting_card.jobs || 1).toLocaleString("en-IN")}</span>}
+                      {item.params?.kind === "invitation" && item.params?.invitation?.method === "offset" && <span><em>Jobs:</em> {Number(item.params.invitation.jobs || 1).toLocaleString("en-IN")}</span>}
                     </p>
                   </div>
                   <div className="ci-side">

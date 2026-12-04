@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import { useAuth } from "../AuthContext";
 import Icon from "../components/Icon";
@@ -30,28 +30,40 @@ const STATS = [
 
 export default function BillHistory() {
   const { user } = useAuth();
-  const [sp] = useSearchParams();
+  // page + filters live in the URL, so View / Edit / Print / Back return to the same view
+  const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const [rows, setRows] = useState([]);
   const [count, setCount] = useState(0);
   const [summary, setSummary] = useState({ total: 0, billed: 0, received: 0, outstanding: 0 });
-  const [page, setPage] = useState(Number(sp.get("page")) || 1);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [range, setRange] = useState("");
+  const page = Math.max(1, Number(sp.get("page")) || 1);
+  const q = sp.get("q") || "";
+  const status = sp.get("status") || "";
+  const range = sp.get("range") || "";
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
+
+  const patch = useCallback((changes) => {
+    setSp((prev) => {
+      const n = new URLSearchParams(prev);
+      Object.entries(changes).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k)));
+      return n;
+    }, { replace: true });
+  }, [setSp]);
+  const setPage = (p) => patch({ page: p > 1 ? String(p) : "" });
+  const back = location.pathname + location.search; // the child screens return here
 
   const load = useCallback(() => {
     api.get("/bills/", { params: { page, q, status, range } })
       .then((r) => { setRows(r.data.results); setCount(r.data.count); setSummary(r.data.summary); })
       .catch((e) => {
         // asking for a page that no longer exists (e.g. after deleting the last row of it)
-        if (e?.response?.status === 404 && page > 1) setPage(page - 1);
+        if (e?.response?.status === 404 && page > 1) patch({ page: page - 1 > 1 ? String(page - 1) : "" });
         else setMsg(errorText(e));
       });
-  }, [page, q, status, range]);
+  }, [page, q, status, range, patch]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   const confirmDelete = async () => {
@@ -70,7 +82,7 @@ export default function BillHistory() {
   const from = count === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, count);
   const filtered = Boolean(q || status || range);
-  const setStatusFilter = (v) => { setStatus(v); setPage(1); };
+  const setStatusFilter = (v) => patch({ status: v, page: "" });
 
   return (
     <>
@@ -94,16 +106,16 @@ export default function BillHistory() {
         <div className="bh-filter-row">
           <div className="search-box">
             <Icon name="search" size={16} />
-            <input placeholder="Search bill / customer / phone" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+            <input placeholder="Search bill / customer / phone" value={q} onChange={(e) => patch({ q: e.target.value, page: "" })} />
           </div>
           <select value={status} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Payment status">
             <option value="">Payment Status</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <select value={range} onChange={(e) => { setRange(e.target.value); setPage(1); }} aria-label="Date range">
+          <select value={range} onChange={(e) => patch({ range: e.target.value, page: "" })} aria-label="Date range">
             {RANGES.map(([k, v]) => <option key={k} value={k}>{k ? v : "Date Range"}</option>)}
           </select>
-          <button type="button" disabled={!filtered} onClick={() => { setQ(""); setStatus(""); setRange(""); setPage(1); }}>Clear</button>
+          <button type="button" disabled={!filtered} onClick={() => patch({ q: "", status: "", range: "", page: "" })}>Clear</button>
         </div>
         <div className="bl-chips">
           {QUICK.map(([key, label]) => (
@@ -137,7 +149,7 @@ export default function BillHistory() {
               {rows.length === 0 && <tr><td colSpan={10} className="od-empty">{filtered ? "No bills match these filters" : "No bills yet"}</td></tr>}
               {rows.map((b) => (
                 <tr key={b.id}>
-                  <td><Link className="bh-no" to={`/history/${b.id}`}>{b.bill_no}</Link></td>
+                  <td><Link className="bh-no" to={`/history/${b.id}`} state={{ from: back }}>{b.bill_no}</Link></td>
                   <td><span className="od-cell-main">{b.customer.name}</span><span className="od-sub">{b.customer.phone}</span></td>
                   <td className="nowrap">{fmtShort(b.bill_date)}</td>
                   <td className="num">{money(b.gross_total)}</td>
@@ -148,11 +160,11 @@ export default function BillHistory() {
                   <td><span className={`status ${b.payment_status}`}>{STATUS_LABEL[b.payment_status] || b.payment_status}</span></td>
                   <td>
                     <div className="bh-actions">
-                      <Link to={`/history/${b.id}`} className="bh-ico view" data-tip="View bill" aria-label={`View bill ${b.bill_no}`}><Icon name="eye" size={16} /></Link>
+                      <Link to={`/history/${b.id}`} state={{ from: back }} className="bh-ico view" data-tip="View bill" aria-label={`View bill ${b.bill_no}`}><Icon name="eye" size={16} /></Link>
                       {user.is_superuser && (
-                        <Link to={`/billing/${b.id}/edit?from_history=1`} className="bh-ico edit" data-tip="Edit bill" aria-label={`Edit bill ${b.bill_no}`}><Icon name="edit" size={16} /></Link>
+                        <Link to={`/billing/${b.id}/edit?from_history=1`} state={{ from: back }} className="bh-ico edit" data-tip="Edit bill" aria-label={`Edit bill ${b.bill_no}`}><Icon name="edit" size={16} /></Link>
                       )}
-                      <Link to={`/invoice/${b.id}?print=1&from_history=1`} className="bh-ico print" data-tip="Print invoice" aria-label={`Print bill ${b.bill_no}`}><Icon name="printer" size={16} /></Link>
+                      <Link to={`/invoice/${b.id}?print=1&from_history=1`} state={{ from: back }} className="bh-ico print" data-tip="Print invoice" aria-label={`Print bill ${b.bill_no}`}><Icon name="printer" size={16} /></Link>
                       {user.is_superuser && (
                         <button type="button" className="bh-ico delete" data-tip="Delete bill" aria-label={`Delete bill ${b.bill_no}`} onClick={() => setToDelete(b)}><Icon name="trash" size={16} /></button>
                       )}

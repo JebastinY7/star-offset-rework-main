@@ -41,6 +41,7 @@ from .serializers import (CustomerSerializer, bill_payload, offer_payload, order
 from .utils import (download_whatsapp_media, format_phone, send_order_complete_message,
                     send_whatsapp_template, send_whatsapp_text)
 from .visiting_card_pricing import calculate_visiting_card_price
+from .invitation_pricing import calculate_invitation_price
 
 
 def user_payload(user):
@@ -406,6 +407,22 @@ def billing_visiting_card_price(request):
 
 
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def billing_invitation_price(request):
+    p = request.query_params
+    try:
+        result = calculate_invitation_price(
+            size=p.get("size"), sides=p.get("sides"), qty=p.get("qty"),
+            lamination=p.get("lamination", "Without Lamination"),
+            price_type=p.get("price_type", "customer"), method=p.get("method", "digital"),
+            jobs=p.get("jobs", 1),
+        )
+    except ValueError as exc:
+        return Response({"available": False, "error": str(exc)}, status=400)
+    return Response(result)
+
+
+@api_view(["GET"])
 def billing_digital_gsm(request):
     cid = request.query_params.get("category_id")
     if not cid or cid == "undefined":
@@ -728,7 +745,17 @@ def _order_lines(raw_items, customer=None):
             raise ValueError("Quantity must be more than 0")
 
         visiting_price = None
-        if it.get("billingType") == "visiting":
+        invitation_price = None
+        if it.get("billingType") == "invitation":
+            invitation = it.get("invitation") or {}
+            invitation_price = calculate_invitation_price(
+                size=invitation.get("size"), sides=invitation.get("sides"), qty=qty,
+                lamination=invitation.get("lamination", "Without Lamination"),
+                price_type="shop" if (getattr(customer, "category", "") or "").lower() == "shop" else "customer",
+                method=invitation.get("method", "digital"), jobs=it.get("job", invitation.get("jobs", 1)),
+            )
+            line = OrderItem(billing_type="normal", work_type="invitation", specifications=invitation)
+        elif it.get("billingType") == "visiting":
             visiting = it.get("visitingCard") or {}
             visiting_price = calculate_visiting_card_price(
                 gsm=visiting.get("gsm"), size=visiting.get("size"), qty=qty,
@@ -760,8 +787,11 @@ def _order_lines(raw_items, customer=None):
                 variant_id=it.get("variantId") or None,
             )
         line.qty = qty
-        line.job = int(it.get("job") or 1)
-        if visiting_price:
+        line.job = max(int(it.get("job") or 1), 1)
+        if invitation_price:
+            line.price = Decimal(invitation_price["unit_price"])
+            line.total = Decimal(invitation_price["total"])
+        elif visiting_price:
             line.price = Decimal(visiting_price["unit_price"])
             line.total = Decimal(visiting_price["total"])
         else:
@@ -1023,7 +1053,13 @@ def _quotation_lines(raw_items):
             raise ValueError("Quantity must be more than 0")
         kind = it.get("billingType")
 
-        if kind == "visiting":
+        if kind == "invitation":
+            invitation = it.get("invitation") if isinstance(it.get("invitation"), dict) else {}
+            if not invitation:
+                raise ValueError("Invitation specifications are missing")
+            line = QuotationItem(billing_type="normal", work_type="invitation", specifications=invitation,
+                                 customer_type=str(invitation.get("priceType") or "customer")[:20])
+        elif kind == "visiting":
             vc = it.get("visitingCard") if isinstance(it.get("visitingCard"), dict) else {}
             if not vc:
                 raise ValueError("Visiting Card specifications are missing")
@@ -1057,7 +1093,16 @@ def _quotation_lines(raw_items):
         line.job = max(int(Decimal(str(it.get("job") or 1))), 1)
         line.price = _quote_money(it.get("price"))
         line.total = _quote_money(it.get("total"))
-        if kind == "visiting":
+        if kind == "invitation":
+            price_result = calculate_invitation_price(
+                size=invitation.get("size"), sides=invitation.get("sides"), qty=qty,
+                lamination=invitation.get("lamination", "Without Lamination"),
+                price_type=invitation.get("priceType", "customer"), method=invitation.get("method", "digital"),
+                jobs=it.get("job", invitation.get("jobs", 1)),
+            )
+            line.price = Decimal(price_result["unit_price"])
+            line.total = Decimal(price_result["total"])
+        elif kind == "visiting":
             price_result = calculate_visiting_card_price(
                 gsm=vc.get("gsm"), size=vc.get("size"), qty=qty,
                 sides=vc.get("sides", "single"), price_type=vc.get("priceType", "customer"),

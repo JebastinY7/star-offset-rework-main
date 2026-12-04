@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from .models import Bill, BillItem, Customer, Order, PointTransaction
 from .visiting_card_pricing import calculate_visiting_card_price
+from .invitation_pricing import calculate_invitation_price
 
 
 PAYMENT_MODES = ("cash", "upi", "bank")
@@ -58,7 +59,24 @@ def save_bill_core(*, customer_id, items, bill_id=None, order_id=None,
     # The customer/shop rate table is selected from the saved customer category.
     rate_type = "shop" if (customer.category or "").strip().lower() == "shop" else "customer"
     for item in items:
-        if item.get("billingType") == "visiting":
+        if item.get("billingType") == "invitation":
+            invitation = item.get("invitation") if isinstance(item.get("invitation"), dict) else {}
+            if not invitation:
+                raise BillingError("Invitation specifications are missing")
+            try:
+                calculated = calculate_invitation_price(
+                    size=invitation.get("size"), sides=invitation.get("sides"), qty=item.get("qty"),
+                    lamination=invitation.get("lamination", "Without Lamination"),
+                    price_type=rate_type, method=invitation.get("method", "digital"),
+                    jobs=item.get("job", invitation.get("jobs", 1)),
+                )
+            except (TypeError, ValueError) as exc:
+                raise BillingError(str(exc))
+            item["price"] = calculated["unit_price"]
+            item["total"] = calculated["total"]
+            item["extraCharge"] = item.get("extraCharge", 0)
+            item["discount"] = item.get("discount", 0)
+        elif item.get("billingType") == "visiting":
             vc = item.get("visitingCard") if isinstance(item.get("visitingCard"), dict) else {}
             if not vc:
                 raise BillingError("Visiting Card specifications are missing")
@@ -207,7 +225,16 @@ def save_bill_core(*, customer_id, items, bill_id=None, order_id=None,
             extra_charge=it.get("extraCharge", 0),
             extra_purpose=it.get("extraPurpose", ""),
         )
-        if btype == "visiting":
+        if btype == "invitation":
+            invitation = it.get("invitation") if isinstance(it.get("invitation"), dict) else {}
+            BillItem.objects.create(
+                service_name=it.get("name") or "Invitation",
+                manual_name=it.get("name") or "Invitation",
+                specifications={"kind": "invitation", **invitation},
+                job=1,
+                **common,
+            )
+        elif btype == "visiting":
             vc = it.get("visitingCard") if isinstance(it.get("visitingCard"), dict) else {}
             specifications = {"kind": "visiting_card", **vc}
             BillItem.objects.create(

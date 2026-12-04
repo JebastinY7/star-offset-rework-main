@@ -47,8 +47,12 @@ from .models import Bill, BillItem  # noqa: E402
 
 def bill_item_payload(i):
     """BillItem -> the shape the React billing screen works with."""
-    visiting_card = i.specifications if isinstance(i.specifications, dict) and i.specifications.get("kind") == "visiting_card" else None
-    if visiting_card:
+    item_spec = i.specifications if isinstance(i.specifications, dict) else {}
+    invitation = item_spec if item_spec.get("kind") == "invitation" else None
+    visiting_card = item_spec if item_spec.get("kind") == "visiting_card" else None
+    if invitation:
+        btype, cat, size, var = "invitation", None, None, None
+    elif visiting_card:
         btype, cat, size, var = "visiting", None, None, None
     elif i.digital_category_id:
         btype, cat, size, var = "digital print", i.digital_category_id, i.digital_gsm_id, i.digital_product_id
@@ -63,6 +67,7 @@ def bill_item_payload(i):
         "billingType": btype,
         "name": i.service_name,
         "visitingCard": {k: v for k, v in visiting_card.items() if k != "kind"} if visiting_card else None,
+        "invitation": {k: v for k, v in invitation.items() if k != "kind"} if invitation else None,
         "categoryId": cat or "", "sizeId": size or "", "variantId": var or "",
         "laminationId": i.digital_lamination_id or "",
         "deliveryTypeId": i.delivery_type_id or "",
@@ -130,11 +135,18 @@ def order_item_payload(i):
         category_name = i.digital_category.name if i.digital_category_id else ""
     else:
         cat, size, var = i.category_id, i.size_id, i.variant_id
-        if (i.work_type or "") == "visiting_card":
+        if (i.work_type or "") == "invitation":
+            invitation = i.specifications if isinstance(i.specifications, dict) else {}
+            name = "Invitation — " + " · ".join([
+                f"Printing: {str(invitation.get('method', 'digital')).title()}",
+                f"Size: {invitation.get('size', '')}",
+                f"Print Variant: {'Single side' if invitation.get('sides') == 'single' else 'Double side'}",
+                f"Lamination: {invitation.get('lamination', '')}", f"Quantity: {invitation.get('qty', i.qty)}",
+            ])
+        elif (i.work_type or "") == "visiting_card":
             vc = i.specifications if isinstance(i.specifications, dict) else {}
             name = "Visiting Card — " + " · ".join([
                 f"Printing: {str(vc.get('method', '')).title()}",
-                f"GSM: {vc.get('gsm', '')}", f"Size: {vc.get('size', '')}",
                 f"Print Variant: {'Single side' if vc.get('sides') == 'single' else 'Double side'}",
                 f"Lamination: {vc.get('lamination', '')}", f"Quantity: {vc.get('qty', i.qty)}",
             ])
@@ -143,8 +155,9 @@ def order_item_payload(i):
         category_name = i.category.name if i.category_id else ""
     return {
         "id": i.id,
-        "billingType": "visiting" if (i.work_type or "") == "visiting_card" else i.billing_type,
+        "billingType": "invitation" if (i.work_type or "") == "invitation" else ("visiting" if (i.work_type or "") == "visiting_card" else i.billing_type),
         "visitingCard": vc if (i.work_type or "") == "visiting_card" else None,
+        "invitation": i.specifications if (i.work_type or "") == "invitation" else None,
         "name": name or "Item",
         "categoryId": cat or "", "categoryName": category_name,
         "sizeId": size or "", "variantId": var or "",
@@ -197,12 +210,19 @@ def quotation_item_payload(i, delivery_names):
     delivery_id = i.work_type if (i.work_type or "").isdigit() else ""
     delivery_name = delivery_names.get(delivery_id, "")
 
-    if (i.work_type or "") == "visiting_card":
+    if (i.work_type or "") == "invitation":
+        btype, cat, size, var = "invitation", None, None, None
+        invitation = i.specifications if isinstance(i.specifications, dict) else {}
+        name = "Invitation — " + " · ".join([
+            f"Printing: {str(invitation.get('method', 'digital')).title()}", f"Size: {invitation.get('size', '')}",
+            f"Print Variant: {'Single side' if invitation.get('sides') == 'single' else 'Double side'}",
+            f"Lamination: {invitation.get('lamination', '')}", f"Quantity: {invitation.get('qty', i.qty)}",
+        ])
+    elif (i.work_type or "") == "visiting_card":
         btype, cat, size, var = "visiting", None, None, None
         vc = i.specifications if isinstance(i.specifications, dict) else {}
         name = "Visiting Card — " + " · ".join([
-            f"Printing: {str(vc.get('method', '')).title()}", f"GSM: {vc.get('gsm', '')}",
-            f"Size: {vc.get('size', '')}",
+            f"Printing: {str(vc.get('method', '')).title()}",
             f"Print Variant: {'Single side' if vc.get('sides') == 'single' else 'Double side'}",
             f"Lamination: {vc.get('lamination', '')}", f"Quantity: {vc.get('qty', i.qty)}",
         ])
@@ -227,6 +247,7 @@ def quotation_item_payload(i, delivery_names):
         "side": i.side or "", "sideName": i.side_name or "",
         "customerType": i.customer_type or "",
         "visitingCard": i.specifications if (i.work_type or "") == "visiting_card" else None,
+        "invitation": i.specifications if (i.work_type or "") == "invitation" else None,
         "qty": i.qty, "job": i.job,
         "price": float(i.price), "total": float(i.total),
     }

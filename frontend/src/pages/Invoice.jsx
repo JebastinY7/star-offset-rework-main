@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 
@@ -9,6 +9,7 @@ const n = (v) => Number(v || 0);
 export default function Invoice() {
   const { id } = useParams();
   const [sp] = useSearchParams();
+  const location = useLocation();
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState("");
 
@@ -105,7 +106,7 @@ export default function Invoice() {
       </div>
 
       <div className="row no-print" style={{ marginTop: 16 }}>
-        <Link to={sp.get("from_history") ? "/history" : "/billing"}><button>Back</button></Link>
+        <Link to={sp.get("from_history") ? (location.state?.from || "/history") : "/billing"}><button>Back</button></Link>
         <Link to="/billing"><button>New Bill</button></Link>
         <button className="primary" onClick={() => window.print()}>Print</button>
       </div>

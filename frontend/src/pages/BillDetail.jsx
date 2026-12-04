@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 import "./billing.css";
@@ -24,6 +24,7 @@ function spec(i) {
 
 export default function BillDetail() {
   const { id } = useParams();
+  const backTo = useLocation().state?.from || "/history"; // the list view (with its filters) that opened this bill
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState("");
 
@@ -31,7 +32,7 @@ export default function BillDetail() {
     api.get(`/bills/${id}/`).then((r) => setBill(r.data)).catch((e) => setErr(errorText(e)));
   }, [id]);
 
-  if (err) return <><div className="error">{err}</div><Link to="/history" className="bd-back">← Back to Bill History</Link></>;
+  if (err) return <><div className="error">{err}</div><Link to={backTo} className="bd-back">← Back to Bill History</Link></>;
   if (!bill) return <p>Loading…</p>;
   const b = bill;
   const c = b.customer;
@@ -40,14 +41,14 @@ export default function BillDetail() {
   return (
     <div className="bd">
       <div className="bd-head no-print">
-        <Link to="/history" className="bd-back" title="Back to Bill History"><Icon name="arrowLeft" size={18} />Bill History</Link>
+        <Link to={backTo} className="bd-back" title="Back to Bill History"><Icon name="arrowLeft" size={18} />Bill History</Link>
         <div className="bd-title">
           <h1>Bill {b.bill_no}</h1>
           <span className={`status ${b.payment_status}`}>{STATUS_LABEL[b.payment_status] || b.payment_status}</span>
           <span className="muted">{fmtDate(b.bill_date)}</span>
         </div>
         <div className="bd-btns">
-          <Link to={`/invoice/${b.id}?print=1&from_history=1`}><button type="button" title="Open the invoice and print it"><Icon name="printer" size={16} />Print</button></Link>
+          <Link to={`/invoice/${b.id}?print=1&from_history=1`} state={{ from: backTo }}><button type="button" title="Open the invoice and print it"><Icon name="printer" size={16} />Print</button></Link>
           <button type="button" title="Download the invoice as a PDF" onClick={() => window.open(`/api/bills/${b.id}/pdf/`, "_blank")}><Icon name="download" size={16} />Download</button>
         </div>
       </div>
@@ -130,7 +131,7 @@ export default function BillDetail() {
       </section>
 
       <div className="bd-foot no-print">
-        <Link to="/history"><button type="button"><Icon name="arrowLeft" size={16} />Back to Bill History</button></Link>
+        <Link to={backTo}><button type="button"><Icon name="arrowLeft" size={16} />Back to Bill History</button></Link>
         <button type="button" className="primary" onClick={() => window.print()}><Icon name="printer" size={16} />Print Receipt</button>
       </div>
     </div>

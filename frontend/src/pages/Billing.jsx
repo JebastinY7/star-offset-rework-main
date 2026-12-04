@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import CustomerForm from "../components/CustomerForm";
 import { customerTypeOf, computeTotals, num } from "../lib/billing";
@@ -7,6 +7,7 @@ import { discountPercent, previewDigital, previewNormal, round2 } from "../lib/p
 import "./billing.css";
 import Icon from "../components/Icon";
 import VisitingCardSetup from "../components/VisitingCardSetup";
+import InvitationSetup from "../components/InvitationSetup";
 
 const DRAFT_KEY = "star_bill_draft";
 const RECENT_KEY = "star_bill_recent"; // how often each category is billed -> "Quick add" chips
@@ -36,6 +37,8 @@ export default function Billing() {
   const { billId } = useParams(); // present when editing
   const [sp] = useSearchParams();
   const nav = useNavigate();
+  const location = useLocation();
+  const historyBack = location.state?.from || "/history"; // list view (with filters) that opened this bill for editing
   const editing = Boolean(billId);
   const orderId = sp.get("order_id"); // "Generate Bill" on the Orders page
   const quotationId = sp.get("quotation_id"); // "Convert to Bill" on the Quotations page
@@ -55,6 +58,7 @@ export default function Billing() {
   const [svcOpen, setSvcOpen] = useState(false);
   const [svcIdx, setSvcIdx] = useState(0);
   const [showExtras, setShowExtras] = useState(false);
+  const [entryExpanded, setEntryExpanded] = useState(true);
   const [oldDuePay, setOldDuePay] = useState("");
   const [extraDiscount, setExtraDiscount] = useState("");
   const [showBillDisc, setShowBillDisc] = useState(false);
@@ -240,6 +244,7 @@ export default function Billing() {
     if (rows.length === 1) { setForm((f) => ({ ...f, variantId: String(rows[0].id) })); focusQty(); }
   };
   const chooseCategory = async (c) => {
+    setEntryExpanded(true);
     const id = String(c.id);
     setSvcText(c.name); setSvcOpen(false);
     setForm((f) => ({ ...f, categoryId: id, sizeId: "", variantId: "" }));
@@ -249,12 +254,14 @@ export default function Billing() {
   };
 
   const chooseServiceSuggestion = (c) => {
-    if (c?.__visitingCard) {
-      setSvcText("Visiting Card");
-      setSvcOpen(false);
-      setMode("digital");
-      chooseDCategory(String(c.id));
+    setEntryExpanded(true);
+    if (c?.__invitation) {
+      setSvcText("Invitation"); setSvcOpen(false); setMode("digital");
+      setForm((f) => ({ ...f, dCategoryId: "invitation", dGsmId: "", dProductId: "", dLaminationId: "" }));
       return;
+    }
+    if (c?.__visitingCard) {
+      setSvcText("Visiting Card"); setSvcOpen(false); setMode("digital"); chooseDCategory(String(c.id)); return;
     }
     chooseCategory(c);
   };
@@ -276,7 +283,7 @@ export default function Billing() {
   const chooseDCategory = async (id) => {
     setForm((f) => ({ ...f, dCategoryId: id, dGsmId: "", dProductId: "", dLaminationId: "" }));
     setLists((l) => ({ ...l, gsms: [], products: [], laminations: [] }));
-    if (!id || nameOf(meta.digital_categories, id).trim().toLowerCase() === "visiting card") return;
+    if (!id || id === "invitation" || nameOf(meta.digital_categories, id).trim().toLowerCase() === "visiting card") return;
     const rows = await load("/billing/digital-gsm/", { category_id: id }, "gsms", (d) => d.gsms);
     if (rows.length === 1) await chooseDGsm(String(rows[0].id));
   };
@@ -295,11 +302,13 @@ export default function Billing() {
   /* ---------- service search + quick add ---------- */
   const catSelected = Boolean(form.categoryId);
   const isVisitingCard = mode === "digital" && nameOf(meta.digital_categories, form.dCategoryId).trim().toLowerCase() === "visiting card";
+  const isInvitation = mode === "digital" && form.dCategoryId === "invitation";
   const matches = useMemo(() => {
     const q = svcText.trim().toLowerCase();
     const rows = meta.categories.filter((c) => c.name.toLowerCase().includes(q));
     const visiting = meta.digital_categories.find((c) => c.name.trim().toLowerCase() === "visiting card");
     if (visiting && q && ["visiting card", "visting card", "business card"].some((term) => term.includes(q) || q.includes(term))) rows.unshift({ ...visiting, __visitingCard: true });
+    if (q && "invitation".includes(q) || q.includes("invitation")) rows.unshift({ id: "invitation", name: "Invitation", __invitation: true });
     return rows.slice(0, 8);
   }, [meta.categories, meta.digital_categories, svcText]);
   const quick = useMemo(
@@ -416,10 +425,11 @@ export default function Billing() {
     }
     setMsg(""); setNotice(null);
     resetEntry();
-    if (mode === "normal") focusService();
+    setEntryExpanded(false);
   };
 
   const editItem = async (index) => {
+    setEntryExpanded(true);
     const it = items[index];
     setItems((list) => list.filter((_, i) => i !== index));
     setMsg(""); setNotice(null);
@@ -518,7 +528,7 @@ export default function Billing() {
         return;
       }
       const q = [after === "print" ? "print=1" : "", sp.get("from_history") ? "from_history=1" : ""].filter(Boolean).join("&");
-      nav(`/invoice/${r.data.id}${q ? `?${q}` : ""}`);
+      nav(`/invoice/${r.data.id}${q ? `?${q}` : ""}`, { state: location.state });
     } catch (e) { setMsg(errorText(e)); setBusy(false); }
   };
 
@@ -543,7 +553,7 @@ export default function Billing() {
 
   const cancel = () => {
     if (items.length > 0 && !window.confirm("Discard this bill?")) return;
-    nav(editing ? "/history" : "/dashboard");
+    nav(editing ? historyBack : "/dashboard");
   };
 
   if (loading) return <p>Loading…</p>;
@@ -566,7 +576,7 @@ export default function Billing() {
         <h1>{editing ? "Edit Bill" : "New Invoice"}</h1>
         {(editing ? billNo : nextNo) && <span className="bl-no">Bill # {editing ? billNo : nextNo}</span>}
         <span className="bl-spacer" />
-        <Link to="/history"><button type="button">Bill History</button></Link>
+        <Link to={historyBack}><button type="button">Bill History</button></Link>
       </div>
 
       {msg && <div className="error">{msg}</div>}
@@ -627,13 +637,20 @@ export default function Billing() {
           <div className="card bl-card" onKeyDown={onEntryKey}>
             <div className="row between wrap">
               <p className="bl-title" style={{ margin: 0 }}>Add item</p>
-              <div className="bl-seg">
-                {[["normal", "Print"], ["manual", "Other"]].map(([k, label]) => (
-                  <button key={k} type="button" className={(mode === "digital" ? "normal" : mode) === k ? "on" : ""} onClick={() => switchMode(k)}>{label}</button>
-                ))}
-              </div>
+              {entryExpanded ? (
+                <div className="bl-seg">
+                  {[["normal", "Print"], ["manual", "Other"]].map(([k, label]) => (
+                    <button key={k} type="button" className={(mode === "digital" ? "normal" : mode) === k ? "on" : ""} onClick={() => switchMode(k)}>{label}</button>
+                  ))}
+                </div>
+              ) : (
+                <button type="button" className="primary" onClick={() => { resetEntry("normal"); setEntryExpanded(true); }}>
+                  + Add item
+                </button>
+              )}
             </div>
 
+            {entryExpanded && <>
             {mode === "normal" && (
               <>
                 <div className="bl-combo">
@@ -671,17 +688,26 @@ export default function Billing() {
               <>
                 <div className="bl-chips">
                   {/* Visiting Card has its own setup form: show only that chip, never the other categories */}
-                  {meta.digital_categories.filter((c) => !isVisitingCard || String(c.id) === form.dCategoryId).map((c) => (
+                  {meta.digital_categories.filter((c) => (!isVisitingCard && !isInvitation) || String(c.id) === form.dCategoryId).map((c) => (
                     <button key={c.id} type="button" className={`bl-chip${String(c.id) === form.dCategoryId ? " on" : ""}`}
                       onClick={() => chooseDCategory(String(c.id))}>{c.name}</button>
                   ))}
-                  {isVisitingCard && <button type="button" className="link-btn" onClick={() => resetEntry("normal")}>Change</button>}
+                  {isInvitation && <button type="button" className="bl-chip on">Invitation</button>}
+                  {(isVisitingCard || isInvitation) && (
+                    <button type="button" className="link-btn" onClick={() => resetEntry("digital")}>
+                      Change item
+                    </button>
+                  )}
                 </div>
-                {form.dCategoryId && (isVisitingCard ? (
+                {form.dCategoryId && (isInvitation ? (
+                  <InvitationSetup priceType={custType === "shop" ? "shop" : "customer"} onAdd={(item) => {
+                    setItems((rows) => [...rows, item]); setMsg(""); setNotice("Invitation added with calculated price."); resetEntry("normal"); setEntryExpanded(false);
+                  }} />
+                ) : isVisitingCard ? (
                   <VisitingCardSetup priceType={custType === "shop" ? "shop" : "customer"} onAdd={(item) => {
                     setItems((rows) => [...rows, { ...item, billingType: "visiting" }]);
                     setMsg(""); setNotice("Visiting Card added with calculated price.");
-                    resetEntry("normal");
+                    resetEntry("normal"); setEntryExpanded(false);
                   }} />
                 ) : (
                   <>
@@ -721,7 +747,7 @@ export default function Billing() {
               </div>
             )}
 
-            {!isVisitingCard && (showExtras ? (
+            {!isVisitingCard && !isInvitation && (showExtras ? (
               <div className="bl-row">
                 <label>Jobs<input type="number" min="1" value={form.job} onChange={set("job")} /></label>
                 <label>Extra charge ₹<input type="number" placeholder="0" value={form.extraCharge} onChange={set("extraCharge")} /></label>
@@ -731,7 +757,7 @@ export default function Billing() {
               <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={() => setShowExtras(true)}>+ Extra charge / multiple jobs</button>
             ))}
 
-            {!isVisitingCard && <div className="bl-add">
+            {!isVisitingCard && !isInvitation && <div className="bl-add">
               <div className="bl-readout grow">
                 {preview ? (
                   <>
@@ -744,6 +770,7 @@ export default function Billing() {
               <button type="button" className="primary big" onClick={addItem}>+ Add</button>
             </div>}
             {totals.remainingOldDue > 0 && <div className="muted">Item discounts are off while an old due is pending. Collect the old due on the right to apply them.</div>}
+            </>}
           </div>
 
           {/* BILL ITEMS */}
