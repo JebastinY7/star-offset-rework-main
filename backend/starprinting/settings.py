@@ -174,6 +174,9 @@ WHATSAPP_TOKEN_ENC = "gAAAAABrG6J5FXwSEEFE5BzWJev9QRsTUBIxW9zAr-g4awSJ82liaVTl-c
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Kept for compatibility with existing artwork configuration.
+ARTWORK_ROOT = Path(os.getenv("ARTWORK_ROOT") or (BASE_DIR / "artwork_private"))
+
 # Private copies of the artwork files shop orders are placed with (see star_admin/artwork.py).
 # NOT under MEDIA_ROOT because /media/ is public. On Railway set ARTWORK_ROOT to a mounted Volume
 # (e.g. /data/artwork), otherwise the files are lost on every deploy.
