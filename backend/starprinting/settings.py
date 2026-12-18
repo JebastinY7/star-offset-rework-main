@@ -40,6 +40,10 @@ ALLOWED_HOSTS = [
     "staff.starprinting.in",
     "web-production-d87ac.up.railway.app",
     'stoppage-mammary-bobcat.ngrok-free.dev',
+    "api.cintaprint.in",
+    "admin.cintaprint.in",
+    "shop.cintaprint.in",
+    "vendor.cintaprint.in",
 ]
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
