@@ -3,7 +3,7 @@ import { useAuth } from "./AuthContext";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import Customers from "./pages/Customers";
+import CustomersHub from "./pages/CustomersHub";
 import CustomerDetail from "./pages/CustomerDetail";
 import Billing from "./pages/Billing";
 import Invoice from "./pages/Invoice";
@@ -23,11 +23,15 @@ import MembershipHistory from "./pages/MembershipHistory";
 import Reports from "./pages/Reports";
 import ReportDetail from "./pages/ReportDetail";
 import ProfitLoss from "./pages/ProfitLoss";
+import ReportAnalysis from "./pages/ReportAnalysis";
 import Settings from "./pages/Settings";
+import Profile from "./pages/Profile";
 import ComingSoon from "./pages/ComingSoon";
+import { FEATURES } from "./components/navConfig";
 import ShopOrders from "./pages/ShopOrders";
 import ShopPayments from "./pages/ShopPayments";
 import VendorWork from "./pages/VendorWork";
+import PriceEnquiries from "./pages/PriceEnquiries";
 
 function Protected({ children }) {
   const { user } = useAuth();
@@ -56,27 +60,31 @@ export default function App() {
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login />} />
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/customers" element={<Customers />} />
-        <Route path="/customers/:id" element={<CustomerDetail />} />
-        <Route path="/billing" element={<Billing />} />
-        <Route path="/billing/:billId/edit" element={<Billing />} />
+        {/* Customers page = Shops | Customers | Vendors tabs. The Customers tab is "Coming soon" until the customer website is live */}
+        <Route path="/customers" element={<CustomersHub />} />
+        <Route path="/customers/:id" element={FEATURES.customers ? <CustomerDetail /> : <Navigate to="/customers" replace />} />
+        {/* Manual billing / orders / quotations are hidden (not removed): flip FEATURES in navConfig.js to restore */}
+        <Route path="/billing" element={FEATURES.manualBilling ? <Billing /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/billing/:billId/edit" element={FEATURES.manualBilling ? <Billing /> : <Navigate to="/dashboard" replace />} />
         <Route path="/invoice/:id" element={<Invoice />} />
         <Route path="/history" element={<BillHistory />} />
         <Route path="/history/:id" element={<BillDetail />} />
         <Route path="/reports" element={<AdminOnly><Reports /></AdminOnly>} />
         <Route path="/reports/pnl" element={<AdminOnly><ProfitLoss /></AdminOnly>} />
+        <Route path="/reports/analysis/:kind" element={<AdminOnly><ReportAnalysis /></AdminOnly>} />
         <Route path="/reports/:kind" element={<AdminOnly><ReportDetail /></AdminOnly>} />
-        <Route path="/orders" element={<Orders />} />
+        <Route path="/orders" element={FEATURES.manualOrders ? <Orders /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/price-enquiries" element={<AdminOnly><PriceEnquiries /></AdminOnly>} />
         <Route path="/shop-orders" element={<ShopOrders />} />
         <Route path="/shop-orders/:orderId" element={<ShopOrders />} />
         <Route path="/vendor-work" element={<AdminOnly><VendorWork /></AdminOnly>} />
         <Route path="/shop-payments" element={<AdminOnly><ShopPayments /></AdminOnly>} />
-        <Route path="/orders/new" element={<OrderForm />} />
-        <Route path="/orders/:orderId/edit" element={<OrderForm />} />
-        <Route path="/quotations" element={<Quotations />} />
-        <Route path="/quotations/new" element={<QuotationForm />} />
-        <Route path="/quotations/:quotationId/edit" element={<QuotationForm />} />
-        <Route path="/quotations/:id/bill" element={<QuotationBill />} />
+        <Route path="/orders/new" element={FEATURES.manualOrders ? <OrderForm /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/orders/:orderId/edit" element={FEATURES.manualOrders ? <OrderForm /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/quotations" element={FEATURES.quotations ? <Quotations /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/quotations/new" element={FEATURES.quotations ? <QuotationForm /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/quotations/:quotationId/edit" element={FEATURES.quotations ? <QuotationForm /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/quotations/:id/bill" element={FEATURES.quotations ? <QuotationBill /> : <Navigate to="/dashboard" replace />} />
         <Route path="/messages" element={<Messages />} />
         <Route path="/messages/:phone" element={<MessageChat />} />
         <Route path="/offers" element={<Offers />} />
@@ -88,6 +96,7 @@ export default function App() {
         <Route path="/pricing/setup" element={soon("Normal Price Setup", true)} />
         <Route path="/pricing/digital-price-setup" element={soon("Digital Price Setup", true)} />
         */}
+        <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

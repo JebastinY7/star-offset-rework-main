@@ -18,6 +18,7 @@ export function AuthProvider({ children }) {
   const login = async (identifier, password) => {
     const r = await api.post("/auth/login/", { identifier, password });
     setUser(r.data.user);
+    api.get("/auth/me/").then((m) => { if (m.data.user) setUser(m.data.user); }).catch(() => {}); // adds name / email / phone
   };
   const logout = async () => {
     await disablePush(); // this browser stops getting the account's push alerts
@@ -25,5 +26,8 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  return <AuthCtx.Provider value={{ user, login, logout }}>{children}</AuthCtx.Provider>;
+  // merge fresh details (e.g. after saving My Profile) into the signed-in user
+  const updateUser = (patch) => setUser((u) => (u ? { ...u, ...patch } : u));
+
+  return <AuthCtx.Provider value={{ user, login, logout, updateUser }}>{children}</AuthCtx.Provider>;
 }

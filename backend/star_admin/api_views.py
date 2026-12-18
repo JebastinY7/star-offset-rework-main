@@ -44,6 +44,12 @@ from .visiting_card_pricing import calculate_visiting_card_price
 from .invitation_pricing import calculate_invitation_price
 
 
+# ------------------------------------------------------------ settings
+# Admin only (same rule as the old template view: non-superusers got a 403).
+class IsSuperuser(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and request.user.is_superuser)
+
 def user_payload(user):
     return {
         "id": user.id,
@@ -643,7 +649,7 @@ def bill_pdf(request, pk):
 
     story = [
         Paragraph("<b>INVOICE / CASH BILL</b>", ParagraphStyle("t", parent=styles["Heading3"], alignment=1)),
-        Paragraph("<b>Star Offset Printing</b>", styles["Title"]),
+        Paragraph("<b>Cinta Print</b>", styles["Title"]),
         Paragraph("1/116, Puthanchanthai Jn, Maruthancode Post, K.K District - 629163", small),
         Paragraph("Phone: +91 9488634058 &nbsp;|&nbsp; staroffsets@gmail.com", small),
         Spacer(1, 8),
@@ -691,7 +697,7 @@ def bill_pdf(request, pk):
     story += [summary, Spacer(1, 6),
               Paragraph(f"<b>Status:</b> {'Unpaid' if bill.payment_status == 'due' else bill.payment_status.title()}"
                         + (f" &nbsp;|&nbsp; <b>Payment Mode:</b> {bill.payment_mode.title()}" if bill.payment_mode != "credit" else ""), small),
-              Spacer(1, 30), Paragraph("Customer Signature &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;For <b>STAR OFFSET PRINTING</b>", small)]
+              Spacer(1, 30), Paragraph("Customer Signature &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;For <b>Cinta Print</b>", small)]
     doc.build(story)
 
     response = HttpResponse(buf.getvalue(), content_type="application/pdf")
@@ -1353,6 +1359,7 @@ def _repair_whatsapp_media(messages):
 
 
 @api_view(["GET", "POST"])
+@permission_classes([IsSuperuser])
 def whatsapp_chat(request, phone):
     """GET  -> the thread (oldest first) and marks the customer's messages as read.
                ?after=<id> returns only newer messages (the page polls with this).
@@ -1409,11 +1416,7 @@ def whatsapp_chat(request, phone):
     })
 
 
-# ------------------------------------------------------------ settings
-# Admin only (same rule as the old template view: non-superusers got a 403).
-class IsSuperuser(BasePermission):
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_superuser)
+
 
 
 MIN_PASSWORD_LEN = 6

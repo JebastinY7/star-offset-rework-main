@@ -1,4 +1,4 @@
-"""Place Order - emails a shop's complete order, with the artwork files attached, to Star Offset.
+"""Place Order - emails a shop's complete order, with the artwork files attached, to Cinta Print.
 
     POST /api/shop/orders/email/   multipart/form-data
         items          JSON list  [{"params": {...}}, ...]   (same cart items used by /api/shop/requests/)
@@ -57,7 +57,7 @@ def _money(v):
 def shop_order_email(request):
     to_addr = os.getenv("ORDER_EMAIL") or getattr(django_settings, "DEFAULT_FROM_EMAIL", None)
     if not to_addr:
-        return Response({"error": "Order email is not configured on the server. Please contact Star Offset."}, status=500)
+        return Response({"error": "Order email is not configured on the server. Please contact Cinta Print."}, status=500)
 
     # ---- items (rebuilt from the database)
     try:
@@ -173,7 +173,7 @@ def shop_order_email(request):
             price = estimate_for(params)
             est = price["estimate"] if price["available"] else None
             if est is None:
-                return Response({"error": f"A final price is not available for {name}. Please contact Star Offset before placing this order."}, status=400)
+                return Response({"error": f"A final price is not available for {name}. Please contact Cinta Print before placing this order."}, status=400)
             total += Decimal(est)
             any_price = True
         names = [f.name for f in item_files[n - 1]]
@@ -244,7 +244,10 @@ def shop_order_email(request):
                 f"Artwork files attached: {len(all_files)} (named Item<number>_<file name>)",
             ])
             subject = f"Printing Order {order.order_no} - {shop.name} - {len(lines)} item{'' if len(lines) == 1 else 's'}"
-            msg = EmailMessage(subject, body, getattr(django_settings, "DEFAULT_FROM_EMAIL", None), [to_addr],
+            from_addr = getattr(django_settings, "ORDER_FROM_EMAIL", None) or getattr(
+                django_settings, "DEFAULT_FROM_EMAIL", None
+            )
+            msg = EmailMessage(subject, body, from_addr, [to_addr],
                                reply_to=[shop.email] if shop.email else None)
             for n, group in enumerate(item_files, start=1):
                 for f in group:

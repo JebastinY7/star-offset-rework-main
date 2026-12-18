@@ -8,21 +8,21 @@
     GET   /api/vendor/jobs/?status=&q=&work_type=&date_from=&date_to=&month=YYYY-MM&sort=&per_page=&page=
     GET   /api/vendor/jobs/<id>/           one job with its items
     PATCH /api/vendor/jobs/<id>/           {status?, vendor_note?, qty_done? (pieces finished this time), progress_date?, remarks?}
-    GET   /api/vendor/quotes/?status=open|closed|all   PRICE REQUESTS: work Star Offset asked this vendor to price (open = waiting for the
-                                           vendor's price / answer to a counter offer, or priced and waiting for Star Offset) -> {results: [...], counts: {...}}
+    GET   /api/vendor/quotes/?status=open|closed|all   PRICE REQUESTS: work Cinta Print asked this vendor to price (open = waiting for the
+                                           vendor's price / answer to a counter offer, or priced and waiting for Cinta Print) -> {results: [...], counts: {...}}
     POST  /api/vendor/quotes/<id>/         {action: "quote", price, note?}   send (or change) the price for the WHOLE job
-                                           {action: "accept_counter", note?}  accept Star Offset's counter offer (the price becomes the quote, Star Offset then assigns)
+                                           {action: "accept_counter", note?}  accept Cinta Print's counter offer (the price becomes the quote, Cinta Print then assigns)
                                            {action: "decline", note?}        "we cannot do this work"
     POST  /api/vendor/password/change/     {current_password, new_password, confirm_password}
 
 Rules:
   * A vendor only ever sees jobs assigned to it, and never the shop's name, contact details or prices.
   * Price requests are not jobs yet: they are kept out of Assigned Work / Dashboard / History, and their artwork files are only released once
-    Star Offset accepts the quote (the request becomes a normal "assigned" job).
-  * Price negotiation: Star Offset may answer a quote with a counter offer (status "countered"). The vendor accepts it, sends a new price, or
+    Cinta Print accepts the quote (the request becomes a normal "assigned" job).
+  * Price negotiation: Cinta Print may answer a quote with a counter offer (status "countered"). The vendor accepts it, sends a new price, or
     declines. Every step is returned as "negotiation" so both sides see how the price moved.
   * Vendors may only move a job forward: assigned -> accepted | rejected, accepted -> in_progress -> ready.
-    Completed / cancelled are set by Star Offset.
+    Completed / cancelled are set by Cinta Print.
 """
 import datetime
 from datetime import timedelta
@@ -45,8 +45,8 @@ from .notification_models import notify
 from .vendor_models import QUOTE_OPEN, QUOTE_STATUSES, Vendor, VendorJob, VendorJobEvent, jobs_queryset
 
 INVALID = "Incorrect User ID or password."
-INACTIVE = "Your account is inactive. Please contact Star Offset."
-NO_PORTAL = "Portal access is disabled for your account. Please contact Star Offset."
+INACTIVE = "Your account is inactive. Please contact Cinta Print."
+NO_PORTAL = "Portal access is disabled for your account. Please contact Cinta Print."
 _DUMMY_HASH = make_password("not-a-real-password")
 PAGE_SIZE = 10
 PAGE_SIZES = (10, 20, 50)
@@ -91,7 +91,7 @@ def _spec_text(spec, limit=3):
 
 def _history(job):
     rows = [{"date": job.created_at.isoformat(), "status": "assigned", "status_label": "Assigned",
-             "qty": sum(l["qty"] for l in job.lines()), "remarks": "Work assigned to vendor", "by": "Star Offset"}]
+             "qty": sum(l["qty"] for l in job.lines()), "remarks": "Work assigned to vendor", "by": "Cinta Print"}]
     for e in job.events.all():
         rows.append({"date": e.progress_date.isoformat() if e.progress_date else e.created_at.isoformat(), "status": e.status, "status_label": STATUS_LABEL.get(e.status, e.status),
                      "qty": e.qty, "remarks": e.remarks, "by": e.by_name})
@@ -157,7 +157,7 @@ def _job_detail(job):
 
 
 def _mine(request):
-    """This vendor's real jobs (a price request is not a job until Star Offset accepts the quote)."""
+    """This vendor's real jobs (a price request is not a job until Cinta Print accepts the quote)."""
     return (jobs_queryset(VendorJob.objects.filter(vendor=request.user.vendor_profile).exclude(status__in=QUOTE_STATUSES))
             .prefetch_related("events"))
 
@@ -283,7 +283,7 @@ def vendor_dashboard(request):
     stats["work_total"] = sum(donut.values())
     stats["quotes"] = _quotes(request).filter(status__in=["enquiry", "countered"]).count()  # price requests waiting for this vendor's price / answer
 
-    # this month vs last month (Star Offset closes a job as completed, so updated_at is the closing time)
+    # this month vs last month (Cinta Print closes a job as completed, so updated_at is the closing time)
     this_start = today.replace(day=1)
     last_start = (this_start - timedelta(days=1)).replace(day=1)
     done = mine.filter(status="completed")
@@ -493,15 +493,15 @@ def _quote_row(job):
         "status": job.status, "status_label": STATUS_LABEL.get(job.status, job.status),
         "requested_at": job.created_at.isoformat(),
         "needed_by": job.due_date.isoformat() if job.due_date else None,
-        "message": job.instructions,          # Star Offset -> vendor
+        "message": job.instructions,          # Cinta Print -> vendor
         "order_note": job.order_note,
         "qty": qty,
         "lines": [{"service_name": l["service_name"], "spec": l["spec"], "qty": l["qty"]} for l in lines],
         "quoted_price": str(price) if price is not None else None,
         "per_piece": round(float(price) / qty, 4) if price is not None and qty else None,
         "quoted_at": job.quoted_at.isoformat() if job.quoted_at else None,
-        "vendor_note": job.vendor_note,       # vendor -> Star Offset (sent with the price / the reason for declining)
-        "counter_price": str(job.counter_price) if job.counter_price is not None else None,   # Star Offset's counter offer
+        "vendor_note": job.vendor_note,       # vendor -> Cinta Print (sent with the price / the reason for declining)
+        "counter_price": str(job.counter_price) if job.counter_price is not None else None,   # Cinta Print's counter offer
         "counter_per_piece": round(float(job.counter_price) / qty, 4) if job.counter_price is not None and qty else None,
         "counter_note": job.counter_note,
         "countered_at": job.countered_at.isoformat() if job.countered_at else None,

@@ -6,6 +6,7 @@ import { useCart } from "../CartContext";
 import { formatMoney, useWallet } from "../WalletContext";
 import ShopBell from "./ShopBell";
 import ThemeToggle from "./ThemeToggle";
+import { isCombinedXeroxCategory, isHiddenService, printTypeKey } from "../serviceConfig";
 import "../wallet.css";
 
 // close a dropdown on outside click / Escape
@@ -41,23 +42,44 @@ export default function Topbar({ shop, onMenu, onToggleCollapse, onLogout }) {
   useEffect(() => {
     if (!term || services !== null) return;
     api.get("/shop/services/")
-      .then((r) => setServices(r.data.services || []))
+      .then((r) => setServices((r.data.services || []).filter((s) => !isHiddenService(s.name))))
       .catch(() => { setServices([]); setLoadFailed(true); });
   }, [term, services]);
 
-  // live matches while typing (service name or description)
+  // the same list the Printing Prices page shows: the print types are grouped as "Printing",
+  // and Visiting Card and Invitation are built into that page (they are not in the services list)
+  const catalog = useMemo(() => {
+    if (!services) return [];
+    const raw = services.filter((s) => !isCombinedXeroxCategory(s.name));
+    const printItems = raw.filter((s) => Boolean(printTypeKey(s.name)));
+    const others = raw.filter((s) => !printTypeKey(s.name) && !["visiting card", "invitation"].includes(s.name.trim().toLowerCase()));
+    const prices = printItems.filter((s) => s.from_price != null).map((s) => Number(s.from_price));
+    return [
+      ...(printItems.length ? [{ key: "printing-group", type: "printing-group", name: "Printing", from_price: prices.length ? Math.min(...prices) : null,
+        searchTerms: "printing print black white black & white executive bond color colour inkjet laser" }] : []),
+      { key: "visiting-card", type: "visiting-card", name: "Visiting Card", from_price: null, searchTerms: "visiting card business card digital offset print" },
+      { key: "invitation", type: "invitation", name: "Invitation", from_price: null, searchTerms: "invitation wedding card invite digital printing" },
+      ...others,
+    ];
+  }, [services]);
+
+  // live matches while typing (service name, description or keywords)
   const results = useMemo(() => {
-    if (!term || !services) return [];
+    if (!term || !catalog.length) return [];
     const t = term.toLowerCase();
-    return services
-      .filter((s) => s.name.toLowerCase().includes(t) || (s.description || "").toLowerCase().includes(t))
+    const printAlias = ["bw", "b&w", "black and white", "black white", "bond", "inkjet", "laser", "colour", "color"];
+    return catalog
+      .filter((s) => `${s.name} ${s.searchTerms || ""} ${s.description || ""}`.toLowerCase().includes(t)
+        || (s.type === "printing-group" && printAlias.some((a) => t.includes(a))))
       .sort((a, b) => Number(b.name.toLowerCase().startsWith(t)) - Number(a.name.toLowerCase().startsWith(t)) || a.name.localeCompare(b.name))
       .slice(0, 6);
-  }, [services, term]);
+  }, [catalog, term]);
 
   const open = (s) => {
     setSearchOpen(false);
     setQ("");
+    if (s.type === "printing-group") return nav("/prices/printing");
+    if (s.type === "visiting-card" || s.type === "invitation") return nav(`/prices?open=${s.type}`);
     nav(`/prices/${s.kind}/${s.id}`);
   };
 

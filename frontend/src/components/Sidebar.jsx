@@ -1,3 +1,4 @@
+import BrandLogo from "./BrandLogo";
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import Icon from "./Icon";
@@ -53,11 +54,7 @@ export default function Sidebar({ isAdmin, unread, collapsed, mobileOpen, onExpa
   return (
     <aside className={`sidebar no-print${isAdmin ? "" : " staff"}${mobileOpen ? " open" : ""}`}>
       <div className="sb-brand">
-        <img src="/images/logo.png" alt="Star Offset Printing" className="sb-logo" />
-        <div className="sb-brand-text">
-          <strong>Star Offset</strong>
-          <span>Printing</span>
-        </div>
+        <BrandLogo />
         <button type="button" className="icon-btn sb-close" onClick={onClose} aria-label="Close menu">
           <Icon name="close" />
         </button>
@@ -72,6 +69,13 @@ export default function Sidebar({ isAdmin, unread, collapsed, mobileOpen, onExpa
       </nav>
 
       <div className="sb-foot">
+        {isAdmin && (
+          <NavLink to="/settings" title="Settings" onClick={onClose}
+            className={({ isActive }) => `sb-link${isActive ? " active" : ""}`}>
+            <Icon name="settings" />
+            <span className="sb-label">Settings</span>
+          </NavLink>
+        )}
         <button type="button" className="sb-link" title="Logout" onClick={onLogout}>
           <Icon name="logout" />
           <span className="sb-label">Logout</span>

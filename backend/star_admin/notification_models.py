@@ -1,4 +1,4 @@
-"""Bell-icon notifications for Star Offset staff (Admin top bar).
+"""Bell-icon notifications for Cinta Print staff (Admin top bar).
 
 Four things create one:
   * a customer sends a WhatsApp message -> kind "whatsapp_message" (live_events.py)

@@ -159,6 +159,8 @@ def save_bill_core(*, customer_id, items, bill_id=None, order_id=None,
 
     paid = Decimal("0") if paid_amount in (None, "") else D(paid_amount)
     paid = max(paid, Decimal("0"))
+    if paid > final:
+        raise BillingError("Received amount cannot exceed the bill's final amount")
 
     current_due = max(final - paid, Decimal("0"))
     due_amount = current_due + remaining_old_due

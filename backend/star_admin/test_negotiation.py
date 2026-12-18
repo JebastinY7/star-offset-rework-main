@@ -1,4 +1,4 @@
-"""Price negotiation: vendor quotes -> Star Offset counters -> vendor accepts / re-quotes -> Star Offset assigns."""
+"""Price negotiation: vendor quotes -> Cinta Print counters -> vendor accepts / re-quotes -> Cinta Print assigns."""
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase

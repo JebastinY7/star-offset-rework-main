@@ -702,7 +702,7 @@ def _export_xlsx(kind, rows, start, end):
     ws.title = title[:31]
     width = len(head)
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=width)
-    ws["A1"] = "STAR OFFSET PRINTING - " + title.upper()
+    ws["A1"] = "Cinta Print - " + title.upper()
     ws["A1"].font = Font(size=14, bold=True)
     ws["A1"].alignment = Alignment(horizontal="center")
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=width)
@@ -777,7 +777,7 @@ def _export_pdf(kind, rows, start, end):
     if totals:
         style += [("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"), ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#fef3c7"))]
     table.setStyle(TableStyle(style))
-    doc.build([Paragraph(f"<b>STAR OFFSET PRINTING - {title.upper()}</b>", styles["Title"]),
+    doc.build([Paragraph(f"<b>Cinta Print - {title.upper()}</b>", styles["Title"]),
                Paragraph(_period_text(kind, start, end), styles["Normal"]), Spacer(1, 12), table])
     return out.getvalue(), "application/pdf"
 

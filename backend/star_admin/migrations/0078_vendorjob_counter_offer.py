@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    """Price negotiation: Star Offset can answer a vendor's quote with a counter offer (status "countered"),
+    """Price negotiation: Cinta Print can answer a vendor's quote with a counter offer (status "countered"),
     and every price step is kept in VendorJob.negotiation."""
 
     dependencies = [('star_admin', '0077_push_subscription_livepresence')]

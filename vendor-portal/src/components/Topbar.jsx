@@ -27,7 +27,7 @@ export default function Topbar({ vendor, newCount = 0, quoteCount = 0, onLogout,
   const bellTotal = newCount + quoteCount;
   const NOTES = [
     { key: "new", ico: "file", count: newCount, to: "/assigned", title: (c) => `${c} new ${c === 1 ? "assignment" : "assignments"}`, hint: "Work given to you. Open it to accept or reject.", cta: "View work", tone: "amber" },
-    { key: "quotes", ico: "rupee", count: quoteCount, to: "/price-requests", title: (c) => `${c} ${c === 1 ? "price request" : "price requests"}`, hint: "Star Offset is waiting for your price.", cta: "Send price", tone: "blue" },
+    { key: "quotes", ico: "rupee", count: quoteCount, to: "/price-requests", title: (c) => `${c} ${c === 1 ? "price request" : "price requests"}`, hint: "Cinta Print is waiting for your price.", cta: "Send price", tone: "blue" },
   ].filter((n) => n.count > 0);
 
   useEffect(() => {

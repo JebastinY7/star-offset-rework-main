@@ -19,7 +19,7 @@ self.addEventListener("push", (event) => {
       // A visible but unfocused window (another app in front) still gets the system notification.
       if (wins.some((w) => w.visibilityState === "visible" && w.focused)) return; // the open page already shows its own toast
     }
-    await self.registration.showNotification(d.title || "Star Offset Printing", {
+    await self.registration.showNotification(d.title || "Cinta Print", {
       body: d.body || "",
       icon: "/images/favicon.png",
       badge: "/images/favicon.png",

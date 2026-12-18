@@ -6,7 +6,8 @@ import { AuthProvider } from "./AuthContext.jsx";
 import { CartProvider } from "./CartContext.jsx";
 import { WalletProvider } from "./WalletContext.jsx";
 import "./styles.css";
-import "./dark.css"; // dark theme overrides - keep this import last
+import "./dark.css"; // dark theme overrides
+import "./workspace/workspaceOverrides.css"; // workspace fixes + workspace dark theme - keep this import last
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

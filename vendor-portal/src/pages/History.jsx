@@ -59,7 +59,7 @@ export default function History() {
     <div className="aw">
       <div className="aw-head">
         <h1>History</h1>
-        <p>A record of all your finished work with Star Offset Printing.</p>
+        <p>A record of all your finished work with Cinta Print.</p>
       </div>
 
       <section className="hs-cards" aria-label="History totals">

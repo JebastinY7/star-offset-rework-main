@@ -7,7 +7,9 @@ import LiveToasts from "./LiveToasts";
 import PushPrompt from "./PushPrompt";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import { pageTitle } from "./navConfig";
 
+const BASE_TITLE = document.title; // original index.html title, restored on logout
 // sidebar + top bar + page. Loads the dashboard numbers once, so the sidebar badge,
 // the bell and the dashboard page all read the same data (pages get it via useOutletContext()).
 export default function Layout() {
@@ -31,6 +33,13 @@ export default function Layout() {
   const reload = useCallback(() => setTries((t) => t + 1), []);
   // new price request / new work / job closed: re-read the numbers behind the sidebar badge and the bell at once
   useRealtime((m) => { if (m.type === "vendor_event" || m.type === "resync") reload(); });
+
+  // browser tab title: "<page name> | Cinta Print Vendor Portal"
+  useEffect(() => {
+    const t = pageTitle(pathname);
+    document.title = t === "Vendor Portal" ? "Cinta Print Vendor Portal" : `${t} | Vendor Portal`;
+    return () => { document.title = BASE_TITLE; };
+  }, [pathname]);
 
   const doLogout = async () => { await logout(); nav("/login"); };
 

@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 PRESENCE_SECONDS = 70   # the portal pings every 25 s while a tab is on screen
 PUSH_TTL = 24 * 3600    # a push the phone could not receive (switched off) is kept this long by the push service
 FAILS_BEFORE_DROP = 5   # a subscription that keeps failing for other reasons than "expired" is forgotten
-SUBJECT_PREFIX = "[Star Offset] "
+SUBJECT_PREFIX = "[Cinta Print] "
 
 # Only real browser push services may be called: the address comes from the browser, so without this check a
 # signed-in user could make the server send requests to any URL (SSRF).

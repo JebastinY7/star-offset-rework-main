@@ -68,7 +68,7 @@ export default function ServiceConfigurator({ data, initial, children }) {
         <span className="estimate-value">{estimate != null ? money(estimate) : "₹ —"}</span>
         <span className="muted small">
           {pricing ? "Calculating…"
-            : result && !result.available ? (result.failed ? "Could not get the price. Please try again." : "No price for these options. Star Offset will quote it when you order.")
+            : result && !result.available ? (result.failed ? "Could not get the price. Please try again." : "No price for these options. Cinta Print will quote it when you order.")
             : result?.discount_percent > 0 ? `Price based on selected options, after ${result.discount_percent}% shop discount`
             : "Price based on selected options"}
         </span>

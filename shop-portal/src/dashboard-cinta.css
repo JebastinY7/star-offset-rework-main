@@ -1,0 +1,72 @@
+/* ---- dashboard ---- */
+.dash { display:flex; flex-direction:column; gap:18px; max-width:1200px; }
+.dash-hello h1 { margin:0 0 2px; } .dash-hello p { margin:0; font-size:14px; }
+/* scoped to the dashboard (.dash-cinta-shop): styles.css also defines .dash-stats (3 columns) and can load after this file */
+.dash-cinta-shop .dash-stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; align-items:stretch; }
+.dash-stat { --tone:var(--gold); border-top:3px solid var(--tone); display:flex; align-items:center; gap:14px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.dash-stat.gold { --tone:#c49b2c; } .dash-stat.blue { --tone:#2563eb; } .dash-stat.purple { --tone:#7c3aed; } .dash-stat.green { --tone:#16a34a; }
+.dash-stat-icon { width:44px; height:44px; border-radius:10px; display:grid; place-items:center; color:var(--tone); background:color-mix(in srgb, var(--tone) 14%, #fff); flex-shrink:0; }
+.dash-stat .stat-value { font-size:24px; line-height:1.1; }
+.dash-stat > div:last-child { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.dash-stat .stat-label { line-height:1.25; }
+
+.dash-card { --tone:#c49b2c; padding:16px 18px; border-top:3px solid var(--tone); }
+.dash-card.due { --tone:#dc2626; } .dash-card.orders { --tone:#3b82f6; } .dash-card.member { --tone:#f59e0b; }
+.dash-card.bills { --tone:#c49b2c; } .dash-card.quotes { --tone:#7c3aed; } .dash-card.activity { --tone:#16a34a; }
+.dash-card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.dash-card-head h3 { margin:0; font-size:16px; font-weight:800; }
+.dash-card-head a { font-size:13px; color:#92400e; text-decoration:none; font-weight:600; } .dash-card-head a:hover { text-decoration:underline; }
+.dash-card .table-wrap { padding:0; }
+.dash-card table { width:100%; border-collapse:collapse; }
+.dash-card th, .dash-card td { padding:10px 14px; text-align:left; vertical-align:middle; border-bottom:1px solid #f0f0f0; }
+.dash-card th:first-child, .dash-card td:first-child { padding-left:0; }
+.dash-card th:last-child, .dash-card td:last-child { padding-right:0; text-align:right; }
+.dash-card tbody tr:last-child td { border-bottom:0; }
+.dash-card td[colspan] { text-align:left; padding-left:0; }
+.dash-card thead th { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:#374151; font-weight:700; }
+.dash-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px; }
+
+.dash-list { list-style:none; margin:0; padding:0; }
+.dash-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; }
+.dash-list li:last-child { border-bottom:0; }
+.dash-link { color:inherit; text-decoration:none; display:flex; align-items:baseline; gap:16px; min-width:0; } .dash-link:hover strong { text-decoration:underline; } .dash-link strong { flex-shrink:0; min-width:64px; } .dash-link span { color:#4b5563; margin-left:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dash-dot { width:10px; height:10px; border-radius:50%; background:#9ca3af; display:inline-block; }
+.dash-dot.pending { background:#f59e0b; } .dash-dot.progress { background:#3b82f6; } .dash-dot.completed { background:#22c55e; }
+.dash-dot.delivered { background:#6b7280; } .dash-dot.overdue { background:var(--red); }
+
+.pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#f3f4f6; color:#374151; white-space:nowrap; }
+.pill.amber { background:#fef3c7; color:#92400e; } .pill.red { background:#fee2e2; color:#991b1b; }
+
+.dash-activity { list-style:none; margin:0; padding:0; }
+.dash-activity li { display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid #f0f0f0; font-size:14px; }
+.dash-activity li:last-child { border-bottom:0; }
+.act-icon { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; flex-shrink:0; background:#f3f4f6; color:#4b5563; }
+.act-icon.bill { background:#fdf6e3; color:#92400e; } .act-icon.quotation { background:#ede9fe; color:#6d28d9; }
+.act-icon.order { background:#dbeafe; color:#1e40af; } .act-icon.customer { background:#dcfce7; color:#166534; }
+
+@media (max-width: 1100px) { .dash-cinta-shop .dash-stats { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .dash-grid { grid-template-columns:1fr; } }
+@media (max-width: 520px) { .dash-cinta-shop .dash-stats { grid-template-columns:1fr; } }
+
+
+:where(html[data-theme="dark"]) .dash-stat,
+:where(html[data-theme="dark"]) .dash-card { background:var(--dk-surface); color:var(--dk-text); }
+:where(html[data-theme="dark"]) .dash-card-head h3,
+:where(html[data-theme="dark"]) .dash-list strong,
+:where(html[data-theme="dark"]) .dash-hello h1 { color:var(--dk-text); }
+:where(html[data-theme="dark"]) .dash-list li,
+:where(html[data-theme="dark"]) .dash-activity li,
+:where(html[data-theme="dark"]) .dash-card th,
+:where(html[data-theme="dark"]) .dash-card td { border-color:var(--dk-border); }
+:where(html[data-theme="dark"]) .dash-link span,
+:where(html[data-theme="dark"]) .dash-card thead th { color:var(--dk-text-2); }
+
+/* dark theme: brighter colours for the coloured top line + icon tile of each card */
+html[data-theme="dark"] .dash-stat.gold { --tone:#e2c77d; } html[data-theme="dark"] .dash-stat.blue { --tone:#5b8af0; }
+html[data-theme="dark"] .dash-stat.purple { --tone:#a78bfa; } html[data-theme="dark"] .dash-stat.green { --tone:#4ade80; }
+html[data-theme="dark"] .dash-stat-icon { background:color-mix(in srgb, var(--tone) 16%, var(--dk-surface)); }
+html[data-theme="dark"] .dash-card { --tone:#e2c77d; } html[data-theme="dark"] .dash-card.due { --tone:#f87171; }
+html[data-theme="dark"] .dash-card.orders { --tone:#60a5fa; } html[data-theme="dark"] .dash-card.member { --tone:#fbbf24; }
+html[data-theme="dark"] .dash-card.bills { --tone:#e2c77d; } html[data-theme="dark"] .dash-card.quotes { --tone:#a78bfa; }
+html[data-theme="dark"] .dash-card.activity { --tone:#4ade80; }
+html[data-theme="dark"] .dash-card-head a { color:#f5bd9b; }

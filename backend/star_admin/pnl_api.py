@@ -30,8 +30,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from .api_views import IsSuperuser
-from .models import EXPENSE_CATEGORIES, Bill, Expense, MembershipTransaction
+from .models import EXPENSE_CATEGORIES, Bill, Expense, MembershipTransaction, ShopOrder, ShopOrderExpense
 from .reports_api import ZERO, ReportPagination, _day, _dec, _period, _period_json
+from .vendor_models import TAKEN_STATUSES, VendorJob
 
 CATEGORY_KEYS = [k for k, _, _ in EXPENSE_CATEGORIES]
 CATEGORY_LABEL = {k: label for k, label, _ in EXPENSE_CATEGORIES}
@@ -46,23 +47,46 @@ def _pct(part, whole):
 
 # ------------------------------------------------------------ the statement
 def _statement(start, end):
+    # Existing walk-in/manual billing revenue remains based on bills. Shop Portal
+    # revenue is recognised only when the order is completed, not when cash arrives.
     sales = Bill.objects.filter(bill_date__range=(start, end)).aggregate(t=Sum("final_amount"))["t"]
     fees = (MembershipTransaction.objects.filter(created_at__date__range=(start, end))
             .aggregate(t=Sum("amount"))["t"])
-    spent = {r["category"]: r for r in
-             Expense.objects.filter(expense_date__range=(start, end)).order_by()
-             .values("category").annotate(t=Sum("amount"), n=Count("id"))}
+    completed_orders = ShopOrder.objects.filter(status="completed", completed_at__date__range=(start, end)).exclude(status="cancelled")
+    # Resolve each order independently so a mix of final and estimated totals is handled.
+    shop_revenue = sum(((o.final_amount if o.final_amount is not None else o.total_amount)
+                        for o in completed_orders.only("final_amount", "total_amount")), ZERO)
 
+    # VendorJob is the single source of vendor cost for Shop Portal orders.
+    # TAKEN_STATUSES excludes quote-only, declined, cancelled and unselected jobs.
+    vendor_cost = (VendorJob.objects.filter(order__in=completed_orders, status__in=TAKEN_STATUSES)
+                   .aggregate(t=Sum("vendor_price"))["t"])
+    direct = {r["category"]: r for r in ShopOrderExpense.objects.filter(
+        order__in=completed_orders).order_by()
+        .values("category").annotate(t=Sum("amount"), n=Count("id"))}
+
+    def direct_line(key, label):
+        row = direct.get(key, {})
+        return {"key": key, "label": label, "amount": _dec(row.get("t")), "entries": row.get("n", 0)}
+
+    spent = {r["category"]: r for r in Expense.objects.filter(expense_date__range=(start, end)).order_by()
+             .values("category").annotate(t=Sum("amount"), n=Count("id"))}
     def expense_lines(group):
         return [{"key": k, "label": label, "amount": _dec(spent[k]["t"]) if k in spent else ZERO,
                  "entries": spent[k]["n"] if k in spent else 0}
                 for k, label, g in EXPENSE_CATEGORIES if g == group]
 
     revenue_lines = [
-        {"key": "sales", "label": "Printing sales", "amount": _dec(sales), "note": "Bills in this period"},
+        {"key": "sales", "label": "Printing sales (bills)", "amount": _dec(sales), "note": "Bills in this period"},
+        {"key": "shop_orders", "label": "Shop order sales", "amount": shop_revenue, "note": "Orders completed in this period"},
         {"key": "other_income", "label": "Other income", "amount": _dec(fees), "note": "Membership fees"},
     ]
-    cost_lines = expense_lines("cost_of_sales")
+    cost_lines = [
+        {"key": "vendor_cost", "label": "Vendor costs (Shop Orders)", "amount": _dec(vendor_cost),
+         "entries": VendorJob.objects.filter(order__in=completed_orders, status__in=TAKEN_STATUSES, vendor_price__isnull=False).count()},
+        direct_line("delivery", "Delivery charges (Shop Orders)"),
+        direct_line("other", "Other direct order expenses"),
+    ] + expense_lines("cost_of_sales")
     opex_lines = expense_lines("operating")
 
     revenue = sum((l["amount"] for l in revenue_lines), ZERO)
@@ -72,15 +96,14 @@ def _statement(start, end):
     net = gross - opex
 
     return {
-        "summary": {
-            "revenue": revenue, "total_expenses": cost + opex, "net_profit": net,
-            "gross_profit": gross, "gross_margin": _pct(gross, revenue), "net_margin": _pct(net, revenue),
-        },
+        "summary": {"revenue": revenue, "total_expenses": cost + opex, "net_profit": net,
+                    "gross_profit": gross, "gross_margin": _pct(gross, revenue), "net_margin": _pct(net, revenue)},
         "revenue": {"lines": revenue_lines, "total": revenue},
         "cost_of_sales": {"lines": cost_lines, "total": cost},
         "gross_profit": gross,
         "operating_expenses": {"lines": opex_lines, "total": opex},
         "net_profit": net,
+        "accounting_basis": "completed_date",
     }
 
 
@@ -121,7 +144,7 @@ def _export_xlsx(st, start, end):
     ws = wb.active
     ws.title = "Profit & Loss"
     ws.merge_cells("A1:B1")
-    ws["A1"] = "STAR OFFSET PRINTING - PROFIT & LOSS STATEMENT"
+    ws["A1"] = "Cinta Print - PROFIT & LOSS STATEMENT"
     ws["A1"].font = Font(size=14, bold=True)
     ws["A1"].alignment = Alignment(horizontal="center")
     ws.merge_cells("A2:B2")
@@ -198,7 +221,7 @@ def _export_pdf(st, start, end):
     doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=40, rightMargin=40, topMargin=40, bottomMargin=40)
     table = Table(data, colWidths=[330, 150])
     table.setStyle(TableStyle(style))
-    doc.build([Paragraph("<b>STAR OFFSET PRINTING - PROFIT &amp; LOSS STATEMENT</b>", styles["Title"]),
+    doc.build([Paragraph("<b>Cinta Print - PROFIT &amp; LOSS STATEMENT</b>", styles["Title"]),
                Paragraph(_period_text(start, end), styles["Normal"]), Spacer(1, 12), table])
     return out.getvalue(), "application/pdf"
 
@@ -307,3 +330,58 @@ def expense_detail(request, pk):
         setattr(expense, field, value)
     expense.save()
     return Response(_expense_json(expense))
+
+# Direct costs for completed Shop Portal orders. These are separate from general
+# Expense rows so vendor payments cannot be accidentally duplicated by the P&L.
+ORDER_COST_CATEGORIES = {"delivery": "Delivery charge", "other": "Other order expense"}
+
+def _order_cost_json(e):
+    return {"id": e.id, "order_id": e.order_id, "order_no": e.order.order_no,
+            "shop_name": e.order.shop.name, "date": e.expense_date, "category": e.category,
+            "category_label": ORDER_COST_CATEGORIES[e.category], "description": e.description, "amount": e.amount}
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsSuperuser])
+def shop_order_expenses(request):
+    if request.method == "POST":
+        data = request.data
+        order = ShopOrder.objects.filter(pk=data.get("order_id"), status="completed").first()
+        if not order:
+            return Response({"order_id": "Choose a completed Shop Order."}, status=400)
+        category = data.get("category")
+        if category not in ORDER_COST_CATEGORIES:
+            return Response({"category": "Choose delivery or other order expense."}, status=400)
+        try:
+            amount = Decimal(str(data.get("amount"))).quantize(CENT)
+            if not amount.is_finite() or amount <= 0 or amount > MAX_AMOUNT:
+                raise InvalidOperation
+        except (InvalidOperation, TypeError, ValueError):
+            return Response({"amount": "Enter a valid amount greater than zero."}, status=400)
+        day = _day(data.get("expense_date"))
+        if not day:
+            return Response({"expense_date": "Enter a valid date."}, status=400)
+        description = str(data.get("description") or "").strip()
+        if len(description) > 200:
+            return Response({"description": "Keep it under 200 characters."}, status=400)
+        e = ShopOrderExpense.objects.create(order=order, expense_date=day, category=category,
+                                            amount=amount, description=description, created_by=request.user)
+        return Response(_order_cost_json(e), status=201)
+
+    start, end = _period(request.query_params)
+    qs = ShopOrderExpense.objects.select_related("order", "order__shop").filter(
+        order__status="completed", order__completed_at__date__range=(start, end))
+    return Response({"results": [_order_cost_json(e) for e in qs],
+                     "orders": [{"id": o.id, "order_no": o.order_no, "shop_name": o.shop.name}
+                                for o in ShopOrder.objects.filter(status="completed", completed_at__date__range=(start, end)).select_related("shop").order_by("-completed_at")],
+                     "categories": [{"key": k, "label": v} for k, v in ORDER_COST_CATEGORIES.items()]})
+
+
+@api_view(["DELETE"])
+@permission_classes([IsSuperuser])
+def shop_order_expense_detail(request, pk):
+    e = ShopOrderExpense.objects.filter(pk=pk).first()
+    if not e:
+        return Response({"detail": "Order expense not found."}, status=404)
+    e.delete()
+    return Response(status=204)

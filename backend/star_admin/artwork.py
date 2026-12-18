@@ -1,6 +1,6 @@
 """Artwork files of shop orders.
 
-The shop's files are e-mailed to Star Offset when the order is placed (shop_orders_api.py) AND a private copy is kept
+The shop's files are e-mailed to Cinta Print when the order is placed (shop_orders_api.py) AND a private copy is kept
 here, so they can later be e-mailed to a vendor (vendors_admin_api.py) and downloaded by staff / the assigned vendor.
 
 Files live in settings.ARTWORK_ROOT - NOT in MEDIA_ROOT, because /media/ is public.  They are only ever served

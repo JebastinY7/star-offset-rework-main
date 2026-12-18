@@ -7,7 +7,7 @@ import Icon from "../components/Icon";
 import ServiceConfigurator from "../components/ServiceConfigurator";
 import VisitingCardSetup from "../components/VisitingCardSetup";
 import InvitationSetup from "../components/InvitationSetup";
-import { money, useServiceData } from "../serviceConfig";
+import { isHiddenService, money, useServiceData } from "../serviceConfig";
 import "../orderflow.css";
 
 const SPEC_KEYS = ["paper", "size", "side", "finish", "delivery", "variant"];
@@ -40,7 +40,12 @@ export default function PlaceOrder() {
 
   useEffect(() => {
     api.get("/shop/services/")
-      .then((r) => setServices(r.data.services))
+      .then((r) => {
+        const all = r.data.services || [];
+        setServices(all.filter((s) => !isHiddenService(s.name)));
+        // an old link (?service=kind/id) to a hidden service starts blank instead
+        if (all.some((s) => isHiddenService(s.name) && `${s.kind}/${s.id}` === query.get("service"))) { setChoice(""); setPreset(null); }
+      })
       .catch((e) => { setLoadError(errorText(e)); setServices([]); });
   }, []);
 

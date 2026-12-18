@@ -1,3 +1,4 @@
+import BrandLogo from "../components/BrandLogo";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
@@ -95,13 +96,8 @@ const Spinner = () => <span className="lg-spin" aria-hidden="true" />;
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-// logo on the left, shop name beside it
-const Brand = () => (
-  <div className="lg-brand-name">
-    <span className="lg-logo-tile"><img src="/images/logo.png" alt="" /></span>
-    <span><b>Star Offset</b><small>Printing</small></span>
-  </div>
-);
+// Cinta Print logo with slogan
+const Brand = () => <BrandLogo big />;
 
 export default function Login() {
   const { login } = useAuth();
@@ -330,7 +326,7 @@ export default function Login() {
             </div>
           )}
         </div>
-        <p className="lg-foot">© {YEAR} Star Offset Printing</p>
+        <p className="lg-foot">© {YEAR} Cinta Print</p>
       </main>
     </div>
   );

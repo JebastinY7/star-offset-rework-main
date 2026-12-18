@@ -7,7 +7,9 @@ import LiveToasts from "./LiveToasts";
 import PushPrompt from "./PushPrompt";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import { pageTitle } from "./navConfig";
 
+const BASE_TITLE = document.title; // original index.html title, restored on logout
 const COLLAPSE_KEY = "sidebar-collapsed";
 
 export default function Layout() {
@@ -45,6 +47,13 @@ export default function Layout() {
     setCollapsed(v);
     try { localStorage.setItem(COLLAPSE_KEY, v ? "1" : "0"); } catch { /* storage blocked - ignore */ }
   };
+
+  // browser tab title: "<page name> | Cinta Print"
+  useEffect(() => {
+    const t = pageTitle(pathname);
+    document.title = t === "Cinta Print" ? "Cinta Print" : `${t} `;
+    return () => { document.title = BASE_TITLE; };
+  }, [pathname]);
 
   const doLogout = async () => { await logout(); nav("/login"); };
 

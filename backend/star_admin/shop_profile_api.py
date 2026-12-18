@@ -3,7 +3,7 @@
     GET   /api/shop/profile/   -> {profile: {...}}
     PATCH /api/shop/profile/   {owner_name?, phone?, email?, address?, gst_number?}
 
-The shop name, shop ID, account status and username are managed by Star Offset and cannot be changed here.
+The shop name, shop ID, account status and username are managed by Cinta Print and cannot be changed here.
 The same validation rules as the admin's shop form are used, so a shop cannot save anything an admin could not.
 """
 from django.db import transaction

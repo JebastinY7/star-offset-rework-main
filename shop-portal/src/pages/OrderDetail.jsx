@@ -48,14 +48,14 @@ export default function OrderDetail() {
       <div className="odp-head">
         <div>
           <div className="odp-title"><h1>{order.order_no}</h1><StatusBadge status={order.status} label={order.status_label} /></div>
-          <p className="muted">Placed on {niceDate(order.date)}</p>
+          <p className="muted">Placed on {niceDate(order.date)}{order.enquiry_no && <> · Created from price enquiry <Link to="/price-enquiries">{order.enquiry_no}</Link></>}</p>
         </div>
         <div className="odp-total"><span>Final total</span><b>{finalTotal}</b></div>
       </div>
 
       {order.invoice_available && (
         <div className="odp-invoice">
-          <span className="odp-invoice-text"><Icon name="receipt" size={18} /> <b>Invoice {`INV-${order.order_no}`}</b> <small>in your shop's name, billed to Star Offset Printing</small></span>
+          <span className="odp-invoice-text"><Icon name="receipt" size={18} /> <b>Invoice {`INV-${order.order_no}`}</b> <small>in your shop's name, billed to Cinta Print</small></span>
           <span className="odp-invoice-btns">
             <Link to={`/orders/${order.id}/invoice`} className="dt-view"><Icon name="eye" size={14} /> View Invoice</Link>
             <button type="button" className="dt-view alt" onClick={getInvoice} disabled={dl.busy}><Icon name="download" size={14} /> {dl.busy ? "Preparing…" : "Download PDF"}</button>
@@ -127,9 +127,9 @@ export default function OrderDetail() {
           {(order.status === "submitted" || order.status === "awaiting_payment" || paid) && (
             <section className={`card odp-panel odp-pay ${paid ? "paid" : "due"}`}>
               <h2><Icon name={paid ? "shield" : "wallet"} size={18} /> {paid ? "Payment confirmed" : order.status === "awaiting_payment" ? "Payment required" : "Order received"}</h2>
-              {order.status === "submitted" && <p>Your order has been received. Star Offset will review it and confirm the final price.</p>}
-              {order.status === "awaiting_payment" && <p>Star Offset has reviewed this order. Please pay using the instructions provided by Star Offset, then wait for the admin to confirm receipt.</p>}
-              {order.status === "payment_confirmed" && <p>Payment has been confirmed by Star Offset. Your order can now proceed to production.</p>}
+              {order.status === "submitted" && <p>Your order has been received. Cinta Print will review it and confirm the final price.</p>}
+              {order.status === "awaiting_payment" && <p>Cinta Print has reviewed this order. Please pay using the instructions provided by Cinta Print, then wait for the admin to confirm receipt.</p>}
+              {order.status === "payment_confirmed" && <p>Payment has been confirmed by Cinta Print. Your order can now proceed to production.</p>}
               {paid && (
                 <dl className="odp-dl">
                   <dt>Method</dt><dd>{cap(order.payment_method) || "Not recorded"}</dd>

@@ -14,6 +14,11 @@ const COLLAPSE_KEY = "shop-sidebar-collapsed";
 export default function Layout() {
   const { shop, logout } = useAuth();
   const nav = useNavigate();
+
+  // Give each shop its own browser-tab identity after authentication.
+  useEffect(() => {
+    document.title = shop?.name ? `${shop.name} - Shop Portal` : "Shop Portal";
+  }, [shop?.name]);
   const { refresh: refreshWallet } = useWallet();
   const [mobileOpen, setMobileOpen] = useState(false); // phone drawer
   const [collapsed, setCollapsed] = useState(() => {
@@ -50,7 +55,7 @@ export default function Layout() {
       <div className="main-col">
         <Topbar shop={shop} onMenu={() => setMobileOpen(true)} onToggleCollapse={toggleCollapsed} onLogout={doLogout} />
         <main className="content"><Outlet /></main>
-        <footer className="footer">© {new Date().getFullYear()} Star Offset Printing · Shop Portal</footer>
+        <footer className="footer">© {new Date().getFullYear()} Cinta Print · Shop Portal</footer>
       </div>
     </div>
   );

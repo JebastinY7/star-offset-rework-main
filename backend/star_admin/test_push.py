@@ -82,7 +82,7 @@ class DeliveryTests(TransactionTestCase):
         self.assertEqual(len(mail.outbox), 1)
         m = mail.outbox[0]
         self.assertEqual(m.to, ["a@x.com"])
-        self.assertEqual(m.subject, "[Star Offset] Order ready")
+        self.assertEqual(m.subject, "[Cinta Print] Order ready")
         self.assertIn("https://shop.test/orders/1", m.body)
 
     def test_expired_subscription_removed_then_email(self):

@@ -4,9 +4,9 @@ import api from "../api";
 import { makePoller, useRealtime } from "../realtime";
 import Icon from "./Icon";
 
-// Shop top-bar bell. The server creates a notification when Star Offset moves an order to a new status
+// Shop top-bar bell. The server creates a notification when Cinta Print moves an order to a new status
 // (payment confirmed, in production, ready ...) or a wallet payment arrives, and pushes it over the WebSocket.
-const ICON = { order_status: "box", wallet: "wallet" };
+const ICON = { order_status: "box", wallet: "wallet", price_enquiry: "tag" };
 
 function ago(iso) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -31,6 +31,10 @@ export default function ShopBell() {
 
   useEffect(() => { load(); return makePoller(load); }, [load]);
   useEffect(() => { if (open) load(); }, [open, load]);
+  useEffect(() => {
+    window.addEventListener("shop:chat-read", load);
+    return () => window.removeEventListener("shop:chat-read", load);
+  }, [load]);
   useRealtime((m) => { if (m.type === "notification" || m.type === "resync") load(); });
 
   useEffect(() => {

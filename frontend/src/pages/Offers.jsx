@@ -23,7 +23,7 @@ function Bubble({ form }) {
   return (
     <div className="of-phone">
       <div className="of-bubble">
-        <span className="of-bubble-from">Star Offset Printing</span>
+        <span className="of-bubble-from">Cinta Print</span>
         {ready ? (
           <>
             {offerBody({ ...form, shop_number: shop }, "\u0000").split("\u0000").map((part, i) =>
