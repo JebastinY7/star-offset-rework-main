@@ -235,6 +235,20 @@ def shop_whatsapp_chat(request, phone):
         )
         return Response(_payload(msg), status=201)
 
+    # Refresh signed media URLs without changing read status or notifications.
+    if request.query_params.get("refresh_media") == "1":
+        media_messages = thread.exclude(media="")
+        return Response({
+            "media_urls": [
+                {
+                    "id": m.id,
+                    "media_url": m.media.url,
+                }
+                for m in media_messages
+                if m.media
+            ]
+        })
+
     after = request.query_params.get("after")
     if after and after.isdigit():
         messages = list(thread.filter(id__gt=int(after)).order_by("created_at", "id"))

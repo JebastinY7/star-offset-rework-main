@@ -172,6 +172,29 @@ function Chat({ phone }) {
     });
   }, []);
 
+  // Refresh signed R2 URLs without replacing existing messages.
+  const refreshMediaUrls = useCallback(() => {
+    api.get(`/shop/messages/chat/${phone}/`, {
+      params: { refresh_media: 1 },
+    })
+      .then((r) => {
+        const refreshed = new Map(
+          (r.data.media_urls || []).map((m) => [m.id, m.media_url])
+        );
+
+        if (!refreshed.size) return;
+
+        setMsgs((cur) =>
+          cur.map((m) =>
+            refreshed.has(m.id)
+              ? { ...m, media_url: refreshed.get(m.id) }
+              : m
+          )
+        );
+      })
+      .catch(() => {});
+  }, [phone]);
+
   useEffect(() => {
     lastId.current = msgs.reduce((mx, m) => Math.max(mx, m.id), 0);
   }, [msgs]);
@@ -231,6 +254,14 @@ function Chat({ phone }) {
     const t = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(t);
   }, []);
+
+  // Refresh private R2 attachment URLs every 45 minutes.
+  useEffect(() => {
+    if (!loaded) return;
+
+    const t = setInterval(refreshMediaUrls, 45 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [loaded, refreshMediaUrls]);
 
   useLayoutEffect(() => {
     if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight;

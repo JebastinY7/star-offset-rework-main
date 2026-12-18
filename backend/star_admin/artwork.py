@@ -13,8 +13,8 @@ Each ShopOrderItem.files entry is  {"name": "logo.pdf", "size": 12345, "path": "
 import logging
 import os
 
-from django.conf import settings
-from django.core.files.storage import FileSystemStorage
+#from django.conf import settings
+from .storage_backends import PrivateArtworkStorage
 from django.http import FileResponse, Http404
 from django.utils.text import get_valid_filename
 
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _storage():
-    return FileSystemStorage(location=str(settings.ARTWORK_ROOT))
+    return PrivateArtworkStorage()
 
 
 def save_artwork(order_no, item_no, upload):
