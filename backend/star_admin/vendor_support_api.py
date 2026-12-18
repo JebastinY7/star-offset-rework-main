@@ -1,9 +1,9 @@
 """Contact Support for vendors (Vendor Portal).
 
     GET  /api/vendor/support/   -> {contact: {...}, topics: [...], jobs: [{id, order_no, status}, ...]}   (jobs = the vendor's latest, for the "related job" picker)
-    POST /api/vendor/support/   {topic, message, job_id?}  -> emails Star Offset; replies go to the vendor's email
+    POST /api/vendor/support/   {topic, message, job_id?}  -> emails Cinta Print; replies go to the vendor's email
 
-Star Offset's contact details are the same ones the shop portal shows (SUPPORT_PHONE, SUPPORT_WHATSAPP,
+Cinta Print's contact details are the same ones the shop portal shows (SUPPORT_PHONE, SUPPORT_WHATSAPP,
 SUPPORT_EMAIL, SUPPORT_ADDRESS, SUPPORT_HOURS in the backend .env - see shop_support_api.py).
 """
 import logging

@@ -381,6 +381,32 @@ class WhatsappMessage(models.Model):
     def __str__(self):
         return f"{self.phone} ({self.direction}): {self.body[:30]}"
 
+
+class ShopWhatsappMessage(models.Model):
+    """WhatsApp conversation message owned by one Shop Portal account."""
+    DIRECTION_CHOICES = [("in", "Incoming"), ("out", "Outgoing")]
+    shop = models.ForeignKey("Shop", on_delete=models.CASCADE, related_name="whatsapp_messages")
+    phone = models.CharField(max_length=20, db_index=True)
+    customer_name = models.CharField(max_length=150, blank=True, default="")
+    direction = models.CharField(max_length=3, choices=DIRECTION_CHOICES, default="in")
+    message_type = models.CharField(max_length=30, blank=True, default="text")
+    body = models.TextField(blank=True, default="")
+    media = models.FileField(upload_to="shop_whatsapp_media/%Y/%m/", blank=True, null=True)
+    media_mime_type = models.CharField(max_length=100, blank=True, default="")
+    media_filename = models.CharField(max_length=255, blank=True, default="")
+    wa_message_id = models.CharField(max_length=100, blank=True, null=True, unique=True)
+    status = models.CharField(max_length=20, blank=True, default="sent")
+    is_read = models.BooleanField(default=False)
+    raw_payload = models.JSONField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["shop", "phone", "created_at"])]
+
+    def __str__(self):
+        return f"{self.shop.name} · {self.phone} ({self.direction})"
+
 # Activity Log (Settings > Activity Log) - filled by star_admin/activity.py
 class ActivityLog(models.Model):
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
@@ -404,7 +430,7 @@ class ActivityLog(models.Model):
 # (key, label shown on the report, group: cost_of_sales | operating)
 EXPENSE_CATEGORIES = [
     ("materials", "Paper, ink and printing materials", "cost_of_sales"),
-    ("outsourced", "Outsourced printing", "cost_of_sales"),
+    ("outsourced", "Outsourced printing (manual orders)", "cost_of_sales"),
     ("rent", "Rent", "operating"),
     ("salaries", "Staff salaries", "operating"),
     ("utilities", "Electricity and maintenance", "operating"),
@@ -440,6 +466,16 @@ class Shop(models.Model):
     address = models.TextField(blank=True, default="")
     notes = models.TextField(blank=True, default="")
     portal_access = models.BooleanField(default=True)
+    # Optional shop-side workspace modules. These do not affect the existing online ordering flow.
+    module_customers = models.BooleanField(default=False)
+    module_billing = models.BooleanField(default=False)
+    module_manual_orders = models.BooleanField(default=False)
+    module_manual_quotations = models.BooleanField(default=False)
+    module_membership = models.BooleanField(default=False)
+    module_offers = models.BooleanField(default=False)
+    module_reports = models.BooleanField(default=False)
+    module_messages = models.BooleanField(default=False)
+    dashboard_style = models.CharField(max_length=20, choices=[("cinta", "Cinta Print Dashboard"), ("shop", "Shop Portal Dashboard")], default="shop")
     # True while the shop is still using a temporary password the admin typed for it. The shop portal
     # makes the shop choose its own password before anything else (cleared when it does).
     must_change_password = models.BooleanField(default=False)
@@ -468,8 +504,8 @@ class ShopLogo(models.Model):
 # items_count / total_amount are kept simple for now; the cart feature can add line items later.
 class ShopQuotationRequest(models.Model):
     STATUS_CHOICES = [
-        ("pending", "Pending"),      # sent, waiting for Star Offset
-        ("quoted", "Quoted"),        # Star Offset has priced it
+        ("pending", "Pending"),      # sent, waiting for Cinta Print
+        ("quoted", "Quoted"),        # Cinta Print has priced it
         ("responded", "Responded"),  # shop has replied to the quote
     ]
 
@@ -505,7 +541,7 @@ class ShopQuotationRequestItem(models.Model):
         return f"{self.service_name} x {self.qty}"
 
 
-# An order a shop placed from the Shop Portal cart (Place Order).  The email to Star Offset carries the
+# An order a shop placed from the Shop Portal cart (Place Order).  The email to Cinta Print carries the
 # artwork files; here we keep what My Orders needs: what was ordered, the estimate and the status.
 # Staff move the status along (Django admin for now).
 class ShopOrder(models.Model):
@@ -527,9 +563,12 @@ class ShopOrder(models.Model):
     payment_method = models.CharField(max_length=80, blank=True, default="")
     payment_reference = models.CharField(max_length=120, blank=True, default="")
     payment_confirmed_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True, db_index=True)
     payment_confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="confirmed_shop_orders")
     delivery_date = models.DateField(null=True, blank=True)
     instructions = models.TextField(blank=True, default="")
+    # set when the order was created from an accepted special price enquiry (one enquiry -> one order)
+    enquiry = models.OneToOneField("SpecialPriceEnquiry", null=True, blank=True, on_delete=models.SET_NULL, related_name="order")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -546,6 +585,21 @@ class ShopOrder(models.Model):
 
 # One line of a ShopOrder.  Names/spec are copied from the price tables when the order is placed,
 # so the order still reads correctly if a price list is edited later.
+class ShopOrderExpense(models.Model):
+    """Direct costs attached to a shop order (delivery, packing, other job costs)."""
+    CATEGORY_CHOICES = [("delivery", "Delivery charge"), ("other", "Other order expense")]
+    order = models.ForeignKey(ShopOrder, on_delete=models.CASCADE, related_name="direct_expenses")
+    expense_date = models.DateField(db_index=True)
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="other")
+    description = models.CharField(max_length=200, blank=True, default="")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-expense_date", "-id"]
+
+
 class ShopOrderItem(models.Model):
     order = models.ForeignKey(ShopOrder, on_delete=models.CASCADE, related_name="items")
     kind = models.CharField(max_length=10)  # "normal" | "digital"
@@ -590,3 +644,62 @@ class ShopWalletTransaction(models.Model):
 
     def __str__(self):
         return f"{self.kind} {self.amount} - {self.wallet.shop.name}"
+
+
+class ShopWorkspaceRecord(models.Model):
+    """Additional manual records entered by a shop; isolated from the existing portal order workflow."""
+    TYPE_CHOICES = [
+        ("customer", "Customer"),
+        ("billing", "Billing"),
+        ("order", "Manual Order"),
+        ("quotation", "Manual Quotation"),
+        ("membership", "Membership Renewal"),
+        ("offer", "Offer"),
+    ]
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="workspace_records")
+    record_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    data = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+class SpecialPriceEnquiry(models.Model):
+    """Ad-hoc bulk/custom price enquiries raised by a shop; independent of catalogue orders."""
+    STATUS_CHOICES = [
+        ("pending", "Pending"), ("review", "Under Review"), ("quoted", "Quoted"),
+        ("negotiating", "Negotiating"), ("accepted", "Accepted"), ("rejected", "Rejected"), ("expired", "Expired"),
+    ]
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="special_price_enquiries")
+    request_no = models.CharField(max_length=24, unique=True, blank=True)
+    work_name = models.CharField(max_length=200)
+    quantity = models.PositiveIntegerField()
+    specifications = models.TextField(blank=True, default="")
+    expected_budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    notes = models.TextField(blank=True, default="")
+    attachment = models.FileField(upload_to="special_price_enquiries/", blank=True, null=True)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
+    quoted_total = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    admin_remarks = models.TextField(blank=True, default="")
+    shop_response = models.TextField(blank=True, default="")
+    negotiation = models.JSONField(default=list, blank=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+    quoted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def save(self, *args, **kwargs):
+        if not self.request_no:
+            super().save(*args, **kwargs)
+            self.request_no = f"QEN-{self.pk:05d}"
+            return super().save(update_fields=["request_no"])
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.request_no or 'New enquiry'} - {self.work_name}"

@@ -18,7 +18,7 @@ function loadCheckout() {
 // are shown (and in what order) can be controlled from here.
 export function checkoutLook(description) {
   return {
-    name: "Star Offset Printing",
+    name: "Cinta Print",
     description,
     image: `${window.location.origin}/images/logo.png`, // shown instead of the plain "S" letter tile
     theme: { color: "#0f766e", backdrop_color: "rgba(15, 23, 42, 0.65)", hide_topbar: false },

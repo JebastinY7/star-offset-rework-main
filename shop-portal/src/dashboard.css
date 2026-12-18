@@ -83,14 +83,14 @@
 @keyframes dx-shimmer { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
 
 /* pipeline */
-.dx-pipe { list-style:none; margin:0; padding:0; flex:1; align-content:center; display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; }
+.dx-pipe { list-style:none; margin:0; padding:0; flex:1; align-content:center; display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; }
 .dx-pipe li { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
 .dx-pipe b { font-size:20px; font-variant-numeric:tabular-nums; color:#9ca3af; } .dx-pipe li.has b { color:var(--ink); }
 .dx-pipe small { font-size:12px; color:#6b7280; line-height:1.25; }
 .dx-pipe-bar { width:100%; max-width:54px; height:84px; display:flex; align-items:flex-end; border-radius:10px; background:#f3f4f6; overflow:hidden; }
 .dx-pipe-bar i { display:block; width:100%; border-radius:10px; background:#d1d5db; transition:height .4s ease; }
 .dx-pipe li.has.submitted i { background:#f59e0b; } .dx-pipe li.has.awaiting_payment i { background:#f97316; }
-.dx-pipe li.has.payment_confirmed i { background:#22c55e; } .dx-pipe li.has.in_production i { background:#3b82f6; }
+.dx-pipe li.has.payment_confirmed i { background:#22c55e; } .dx-pipe li.has.in_production i { background:#3b82f6; } .dx-pipe li.has.ready i { background:#8b5cf6; }
 .dx-pipe li.has.completed i { background:#10b981; }
 
 /* quick actions */

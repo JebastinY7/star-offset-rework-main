@@ -16,7 +16,7 @@ const FAQ = [
   { q: "My wallet was not credited after paying. What should I do?", a: "Wait a minute and press refresh on the My Wallet page. If the amount is still missing, send us a message with the topic Payment and the payment time and amount, and we will check it." },
   { q: "How do I send my artwork files?", a: "Attach them to each item before adding it to the cart. They are sent with your order automatically (up to 20 files and 20 MB in total per order). If a file is too large, send it by WhatsApp or email and mention your order number." },
   { q: "How can I change my shop details?", a: "You can update them yourself. Open Shop Profile and press Edit Details to change your contact person, mobile number, email, GST number and shop address. You can also change your password from Change Password." },
-  { q: "Can I change my shop name, shop ID or account status?", a: "These cannot be changed from the portal. Send us a message using the form here, or call us, and Star Offset will help." },
+  { q: "Can I change my shop name, shop ID or account status?", a: "These cannot be changed from the portal. Send us a message using the form here, or call us, and Cinta Print will help." },
 ];
 
 export default function ContactSupport() {
@@ -52,19 +52,26 @@ export default function ContactSupport() {
   };
 
   const c = info?.contact;
+  // On a computer there is often no mail app set up, so a mailto: link does nothing. Open the Gmail compose
+  // window in the browser with the address filled in; phones keep the normal mailto: link (their mail app).
+  const openCompose = (e, email) => {
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return;
+    e.preventDefault();
+    const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent("Support request")}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
   const digits = (v) => v.replace(/\D/g, "");
   const cards = c && [
     { icon: "phone", title: "Call Us", value: c.phone, href: `tel:${c.phone.replace(/[^\d+]/g, "")}`, action: "Call now" },
     { icon: "whatsapp", title: "WhatsApp", value: c.whatsapp, href: `https://wa.me/${digits(c.whatsapp)}`, action: "Start chat", external: true },
-    { icon: "mail", title: "Email Us", value: c.email, href: `mailto:${c.email}`, action: "Send email" },
-    { icon: "pin", title: "Visit Us", value: c.address, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`, action: "Get directions", external: true },
+    { icon: "mail", title: "Email Us", value: c.email, href: `mailto:${c.email}`, action: "Send email", compose: true },
   ];
 
   return (
     <div className="sp sup">
       <div>
         <h1>Contact Support</h1>
-        <p className="muted">Questions about an order, prices or your account? Star Offset Printing is happy to help.</p>
+        <p className="muted">Questions about an order, prices or your account? Cinta Print is happy to help.</p>
       </div>
 
       {loadError && <p className="alert error">{loadError}</p>}
@@ -72,7 +79,7 @@ export default function ContactSupport() {
       {cards && (
         <section className="sup-cards">
           {cards.map((x) => (
-            <a key={x.title} className="card sup-card" href={x.href} {...(x.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+            <a key={x.title} className="card sup-card" href={x.href} {...(x.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...(x.compose ? { onClick: (e) => openCompose(e, c.email) } : {})}>
               <span className={`sp-ico ${x.icon}`}><Icon name={x.icon} size={22} /></span>
               <span className="sup-title">{x.title}</span>
               <span className="sup-value">{x.value}</span>
@@ -91,7 +98,7 @@ export default function ContactSupport() {
             <div className="sup-sent">
               <span className="sup-sent-icon"><Icon name="check" size={26} /></span>
               <h3>Message sent</h3>
-              <p className="muted">Thank you. Star Offset will get back to you soon. For anything urgent, please call us.</p>
+              <p className="muted">Thank you. Cinta Print will get back to you soon. For anything urgent, please call us.</p>
               <button type="button" className="sp-btn" onClick={() => setSent(false)}>Send another message</button>
             </div>
           ) : (

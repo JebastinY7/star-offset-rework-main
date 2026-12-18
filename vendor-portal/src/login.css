@@ -1,0 +1,34 @@
+/* Vendor sign-in screens (Login, Forgot User ID, Forgot password): flat light page + one white card.
+   No background pattern and no entrance animations. Selectors start with "main.login" so they win over
+   styles.css, and dark.css (imported last) still overrides the colours in dark mode. */
+main.login { background:#f4f6fa; gap:20px; }
+
+main.login .login-card { max-width:420px; padding:36px 34px 30px; border-radius:14px; border:1px solid #e5e7eb;
+  box-shadow:0 1px 2px rgba(16,24,40,.04), 0 12px 32px -12px rgba(16,24,40,.12); }
+main.login .login-head { margin-bottom:26px; }
+main.login .login-head h1 { font-size:24px; font-weight:700; letter-spacing:-.02em; }
+main.login .login-head .muted { margin-top:8px; font-size:14.5px; line-height:1.55; }
+
+main.login .auth-form { gap:18px; margin-bottom:0; }
+main.login .field label { font-size:13.5px; }
+main.login .field input { height:46px; padding:0 14px; border:1px solid #d5dbe1; border-radius:8px; font-size:15px; transition:border-color .12s, box-shadow .12s; }
+main.login .field input:hover { border-color:#b9c2cc; }
+main.login .field input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.16); }
+main.login .field input::placeholder { color:#9ca3af; }
+main.login .input-wrap input { padding-right:46px; }
+main.login .field input.otp { letter-spacing:.5em; font-size:20px; font-weight:700; padding:0 14px; }
+main.login .eye { right:5px; width:36px; height:36px; padding:0; border-radius:6px; color:#9ca3af; }
+main.login .eye:hover { background:#f3f4f6; color:#374151; }
+
+main.login .primary.big { height:46px; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; margin-top:2px; }
+
+main.login .auth-link { font-size:13px; }
+main.login .auth-back { margin-top:2px; }
+main.login .alert { border-radius:8px; font-size:13.5px; line-height:1.45; margin-bottom:18px; }
+
+main.login .login-foot { font-size:12.5px; }
+
+@media (max-width:480px) {
+  main.login .login-card { padding:28px 22px 24px; }
+  main.login .field input { font-size:16px; } /* stops iOS zooming into the field */
+}

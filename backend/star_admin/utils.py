@@ -1,12 +1,51 @@
 import requests
 import os
+import base64
+import hashlib
 from dotenv import load_dotenv
 import datetime
 
 load_dotenv()
 
-TOKEN = os.getenv("WHATSAPP_TOKEN")
-PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
+
+
+def _fernet():
+    """Cipher used for the WhatsApp token kept in settings.py.
+
+    Key = WHATSAPP_ENC_KEY (env, a Fernet key) if set, otherwise derived from SECRET_KEY, so the
+    encrypted text in the code is useless without the server's environment.
+    """
+    from cryptography.fernet import Fernet
+    from django.conf import settings
+    key = os.getenv("WHATSAPP_ENC_KEY")
+    if not key:
+        digest = hashlib.sha256(("whatsapp-token:" + settings.SECRET_KEY).encode()).digest()
+        key = base64.urlsafe_b64encode(digest)
+    return Fernet(key)
+
+
+def encrypt_secret(plain):
+    return _fernet().encrypt(plain.encode()).decode()
+
+
+def decrypt_secret(token):
+    if not token:
+        return None
+    try:
+        return _fernet().decrypt(token.encode()).decode()
+    except Exception:
+        print("WhatsApp token could not be decrypted - check SECRET_KEY / WHATSAPP_ENC_KEY.")
+        return None
+
+
+def _whatsapp_settings():
+    from django.conf import settings
+    return settings
+
+
+# Token: encrypted value in settings.py (WHATSAPP_TOKEN_ENC); a plain WHATSAPP_TOKEN env var still wins.
+TOKEN = os.getenv("WHATSAPP_TOKEN") or decrypt_secret(getattr(_whatsapp_settings(), "WHATSAPP_TOKEN_ENC", ""))
+PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID") or getattr(_whatsapp_settings(), "WHATSAPP_PHONE_NUMBER_ID", "") or None
 
 def format_phone(phone):
     phone = ''.join(filter(str.isdigit, str(phone)))
@@ -222,7 +261,7 @@ def send_order_complete_message(order):
 
     print("=" * 50)
     print("SENDING ORDER COMPLETE MSG AT:", datetime.datetime.now())
-    print("Order:", order.id, "-> Phone:", phone)
+    print("Order:", getattr(order, "id", "-"), "-> Phone:", phone)
     print("=" * 50)
 
     response = requests.post(url, headers=headers, json=data)

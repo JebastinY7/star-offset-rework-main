@@ -1,0 +1,8 @@
+/* My Profile (loaded by Profile.jsx) - panels and form fields reuse settings.css */
+.profile-page { display:flex; flex-direction:column; gap:18px; max-width:760px; }
+.pf-hero { display:flex; align-items:center; gap:16px; padding:18px 22px; }
+.pf-hero h1 { margin:0 0 2px; font-size:22px; }
+.pf-hero p { margin:0; text-transform:capitalize; }
+.pf-avatar { width:56px; height:56px; font-size:24px; flex:none; }
+.profile-page input:disabled { background:#f3f4f6; color:#6b7280; cursor:not-allowed; }
+html[data-theme="dark"] .profile-page input:disabled { background:rgba(255,255,255,.04); color:#9ca3af; }

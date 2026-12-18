@@ -14,6 +14,7 @@ const KIND = {
   shop_order: { icon: "store", cls: "shop" },
   vendor_ready: { icon: "truck", cls: "vendor" },
   vendor_quote: { icon: "tag", cls: "vendor" },
+  price_enquiry: { icon: "tag", cls: "shop" },
 };
 
 function ago(iso) {

@@ -15,6 +15,7 @@ const paths = {
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".6"/>',
+  enquiry: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
   cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
   rupee: '<path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.7 0 6.7-10 0-10"/>',
   history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
@@ -59,7 +60,7 @@ const paths = {
 // One colour per icon (500-level tones read well on the white pages and on the dark sidebar).
 const colors = {
   eye: "#0ea5e9", eyeoff: "#64748b", check: "#22c55e", close: "#ef4444", lock: "#f59e0b", info: "#f59e0b", alert: "#ef4444",
-  logout: "#ef4444", home: "#3b82f6", tag: "#ec4899", cart: "#f97316", rupee: "#10b981", history: "#8b5cf6", user: "#6366f1",
+  logout: "#ef4444", home: "#3b82f6", tag: "#ec4899", enquiry: "#ec4899", cart: "#f97316", rupee: "#10b981", history: "#8b5cf6", user: "#6366f1",
   bell: "#f59e0b", search: "#3b82f6", menu: "#475569", panel: "#6366f1", pin: "#ef4444", receipt: "#14b8a6", edit: "#f59e0b",
   chat: "#3b82f6", plus: "#22c55e", arrow: "#3b82f6", arrowleft: "#3b82f6", chevron: "#64748b", chevright: "#64748b",
   wallet: "#10b981", shield: "#10b981", refresh: "#0ea5e9", arrowdown: "#3b82f6", arrowup: "#ef4444", phone: "#22c55e",
@@ -68,7 +69,7 @@ const colors = {
   print: "#6366f1", download: "#3b82f6", wave: "#f59e0b", note: "#3b82f6",
 };
 // Icons drawn as a closed shape also get a soft tint of the same colour inside.
-const tint = new Set(["info", "alert", "checkcircle", "clock", "play", "star", "shield", "bell", "receipt", "file", "user", "pin", "tag", "percent", "gear"]);
+const tint = new Set(["info", "alert", "checkcircle", "clock", "play", "star", "shield", "bell", "receipt", "file", "user", "pin", "tag", "enquiry", "percent", "gear"]);
 
 // full-colour app icons (own colours, never recoloured)
 const brand = {

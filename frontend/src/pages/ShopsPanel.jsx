@@ -24,7 +24,7 @@ const cleanMobile = (v) => {
 
 const BLANK = {
   name: "", owner_name: "", phone: "", email: "", gst_number: "", shop_type: "", address: "",
-  username: "", is_active: "true", password_mode: "invite", password: "", portal_access: true, send_email: false, notes: "",
+  username: "", is_active: "true", password_mode: "invite", password: "", portal_access: true, module_customers: false, module_billing: false, module_manual_orders: false, module_manual_quotations: false, module_membership: false, module_offers: false, module_reports: false, module_messages: false, dashboard_style: "shop", send_email: false, notes: "",
 };
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -127,7 +127,7 @@ function ShopForm({ id, PasswordInput, onBack, onSaved }) {
       .then((r) => {
         const s = r.data;
         setF({ ...BLANK, name: s.name, owner_name: s.owner_name, phone: s.phone, email: s.email, gst_number: s.gst_number, shop_type: s.shop_type,
-          address: s.address, username: s.username, is_active: String(s.is_active), portal_access: s.portal_access, notes: s.notes });
+          address: s.address, username: s.username, is_active: String(s.is_active), portal_access: s.portal_access, module_customers: !!s.module_customers, module_billing: !!s.module_billing, module_manual_orders: !!s.module_manual_orders, module_manual_quotations: !!s.module_manual_quotations, module_membership: !!s.module_membership, module_offers: !!s.module_offers, module_reports: !!s.module_reports, module_messages: !!s.module_messages, dashboard_style: s.dashboard_style || "shop", notes: s.notes });
       })
       .catch((err) => setError(errorText(err)))
       .finally(() => setLoading(false));
@@ -141,7 +141,7 @@ function ShopForm({ id, PasswordInput, onBack, onSaved }) {
     try {
       const body = {
         name: f.name, owner_name: f.owner_name, phone: f.phone, email: f.email.trim(), gst_number: f.gst_number, shop_type: f.shop_type,
-        address: f.address, is_active: f.is_active === "true", portal_access: f.portal_access, notes: f.notes,
+        address: f.address, is_active: f.is_active === "true", portal_access: f.portal_access, module_customers: f.module_customers, module_billing: f.module_billing, module_manual_orders: f.module_manual_orders, module_manual_quotations: f.module_manual_quotations, module_membership: f.module_membership, module_offers: f.module_offers, module_reports: f.module_reports, module_messages: f.module_messages, dashboard_style: f.dashboard_style, notes: f.notes,
       };
       if (editing) {
         await api.patch(`/settings/shops/${id}/`, body);
@@ -234,7 +234,39 @@ function ShopForm({ id, PasswordInput, onBack, onSaved }) {
       </section>
 
       <section className="shop-sec">
-        <h4><span className="num">03</span> Internal notes (Optional)</h4>
+        <h4><span className="num">03</span> Shop Portal Dashboard</h4>
+        <p className="st-hint">Choose which dashboard this shop sees after signing in. Dashboard 1 uses the Cinta Print-style business overview with this shop's private records; Dashboard 2 keeps the standard Shop Portal overview.</p>
+        <label className="shop-check">
+          <input type="radio" name="dashboard_style" value="cinta" checked={f.dashboard_style === "cinta"} onChange={() => setF({ ...f, dashboard_style: "cinta" })} />
+          <span><strong>Dashboard 1 – Cinta Print Dashboard</strong><br /><span className="st-hint">Sales, bills, dues, orders, memberships, quotations and recent activity</span></span>
+        </label>
+        <label className="shop-check">
+          <input type="radio" name="dashboard_style" value="shop" checked={f.dashboard_style === "shop"} onChange={() => setF({ ...f, dashboard_style: "shop" })} />
+          <span><strong>Dashboard 2 – Shop Portal Dashboard</strong><br /><span className="st-hint">The existing shop ordering, wallet and order-tracking dashboard</span></span>
+        </label>
+      </section>
+
+      <section className="shop-sec">
+        <h4><span className="num">04</span> Additional Shop Portal Pages</h4>
+        <p className="st-hint">Enable optional manual-work pages for this shop. These do not change the existing Printing Prices, Cart, Place Order or My Orders workflow.</p>
+        {[
+          ["module_customers", "Customers"],
+          ["module_billing", "Billing & Bill History"],
+          ["module_manual_orders", "Manual Orders & Order History"],
+          ["module_manual_quotations", "Manual Quotations"],
+          ["module_membership", "Membership History & Renewals"],
+          ["module_offers", "Offers & Offer History"],
+          ["module_reports", "Reports"],
+          ["module_messages", "Messages (shop WhatsApp)"],
+        ].map(([key, label]) => (
+          <label className="shop-check" key={key}>
+            <input type="checkbox" checked={!!f[key]} onChange={tick(key)} /> Allow access to {label}
+          </label>
+        ))}
+      </section>
+
+      <section className="shop-sec">
+        <h4><span className="num">05</span> Internal notes (Optional)</h4>
         <textarea rows={3} value={f.notes} onChange={set("notes")} maxLength={1000} aria-label="Internal notes" placeholder="Only visible to admins" />
       </section>
 
@@ -269,7 +301,7 @@ function ShopDetail({ id, onBack, onEdit }) {
     ["Shop / Business", s.name], ["Owner / Contact", s.owner_name], ["Mobile", s.phone], ["Email", s.email],
     ["GST Number", s.gst_number || "—"], ["Shop Type", TYPE_LABEL[s.shop_type] || "—"], ["Address", s.address || "—"],
     ["User ID", s.username], ["Portal Access", s.portal_access ? "Enabled" : "Disabled"], ["Account Status", s.is_active ? "Active" : "Inactive"],
-    ["Password", s.password_set ? "Set" : "Not set yet (waiting for setup link)"], ["Added On", fmtDate(s.created_at)], ["Internal Notes", s.notes || "—"],
+    ["Password", s.password_set ? "Set" : "Not set yet (waiting for setup link)"], ["Dashboard", s.dashboard_style === "cinta" ? "Dashboard 1 – Cinta Print Dashboard" : "Dashboard 2 – Shop Portal Dashboard"], ["Workspace Permissions", [[s.module_customers,"Customers"],[s.module_billing,"Billing & Bill History"],[s.module_manual_orders,"Manual Orders & Order History"],[s.module_manual_quotations,"Quotations"],[s.module_membership,"Membership Renewals & History"],[s.module_offers,"Offers & History"],[s.module_reports,"Reports"],[s.module_messages,"Messages"]].filter(([enabled])=>enabled).map(([,label])=>label).join(", ") || "None"], ["Added On", fmtDate(s.created_at)], ["Internal Notes", s.notes || "—"],
   ];
 
   return (

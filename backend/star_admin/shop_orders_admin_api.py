@@ -57,6 +57,8 @@ def order_row(order):
         "status": order.status,
         "status_label": order.get_status_display(),
         "source": "shop",
+        "enquiry_id": order.enquiry_id,
+        "enquiry_no": order.enquiry.request_no if order.enquiry_id else None,  # created from an accepted price enquiry
         "assign": assign_row(order),  # is this order already given to a vendor?
     }
 
@@ -64,7 +66,7 @@ def order_row(order):
 @api_view(["GET"])
 @permission_classes([IsStaffOrAdmin])
 def admin_shop_orders(request):
-    qs = ShopOrder.objects.select_related("shop", "shop__user", "payment_confirmed_by").prefetch_related("items", assign_prefetch()).all()
+    qs = ShopOrder.objects.select_related("shop", "shop__user", "payment_confirmed_by", "enquiry").prefetch_related("items", assign_prefetch()).all()
     counts = {
         "total": qs.count(),
         "submitted": qs.filter(status="submitted").count(),
@@ -82,6 +84,7 @@ def admin_shop_orders(request):
     if q:
         qs = qs.filter(Q(shop__name__icontains=q) | Q(shop__user__username__icontains=q)
                        | Q(shop__phone__icontains=q) | Q(instructions__icontains=q)
+                       | Q(enquiry__request_no__icontains=q)
                        | Q(items__service_name__icontains=q)).distinct()
         digits = q.upper().replace("ORD-", "")
         if digits.isdigit():
@@ -93,6 +96,13 @@ def admin_shop_orders(request):
         qs = qs.filter(created_at__date__gte=date_from)
     if date_to:
         qs = qs.filter(created_at__date__lte=date_to)
+    # dashboard deep links: the same definitions the dashboard cards use, so a card's number == the list's total
+    if request.query_params.get("hide_cancelled") == "1":
+        qs = qs.exclude(status="cancelled")
+    if request.query_params.get("open") == "1" or request.query_params.get("delayed") == "1":
+        qs = qs.exclude(status__in=["completed", "cancelled"])          # open = not finished
+    if request.query_params.get("delayed") == "1":
+        qs = qs.filter(delivery_date__lt=timezone.localdate())          # open and past the delivery date
     qs = filter_assign(annotate_assign(qs), request.query_params.get("assign", ""))
     total = qs.count()
     try:
@@ -108,7 +118,7 @@ def admin_shop_orders(request):
 @api_view(["GET", "PATCH"])
 @permission_classes([IsStaffOrAdmin])
 def admin_shop_order_detail(request, pk):
-    order = ShopOrder.objects.select_related("shop", "shop__user", "payment_confirmed_by").prefetch_related("items", assign_prefetch()).filter(pk=pk).first()
+    order = ShopOrder.objects.select_related("shop", "shop__user", "payment_confirmed_by", "enquiry").prefetch_related("items", assign_prefetch()).filter(pk=pk).first()
     if order is None:
         return Response({"error": "Shop order not found."}, status=404)
 
@@ -143,6 +153,9 @@ def admin_shop_order_detail(request, pk):
             if next_status == "awaiting_payment":
                 if order.final_amount is None:
                     return Response({"error": "Set the final amount before sending the order for payment."}, status=400)
+            if next_status == "completed" and order.status != "completed":
+                order.completed_at = timezone.now()
+                fields.append("completed_at")
             if next_status == "payment_confirmed":
                 if order.final_amount is None or order.final_amount <= 0:
                     return Response({"error": "A valid final amount is required before confirming payment."}, status=400)

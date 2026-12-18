@@ -1,8 +1,12 @@
-// sign-in layout: light blue background with a centred white card (no logo / shop name on the card)
+import BrandLogo from "./BrandLogo";
+import "../login.css";
+
+// sign-in layout: flat light page with a centred white card
 export default function AuthShell({ title, subtitle, children }) {
   return (
     <main className="login">
       <div className="login-card">
+        <BrandLogo big />
         <div className="login-head">
           <h1>{title}</h1>
           {subtitle && <p className="muted">{subtitle}</p>}
@@ -10,7 +14,7 @@ export default function AuthShell({ title, subtitle, children }) {
 
         {children}
       </div>
-      <p className="login-foot muted">© {new Date().getFullYear()} Star Offset Printing · Vendor Portal</p>
+      <p className="login-foot muted">© {new Date().getFullYear()} Cinta Print · Vendor Portal</p>
     </main>
   );
 }

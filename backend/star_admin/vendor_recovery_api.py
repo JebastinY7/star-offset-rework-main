@@ -95,7 +95,7 @@ def vendor_forgot_user_id(request):
         return Response(GENERIC_ID_SENT)  # do not reveal which emails exist
 
     if not _email_configured():
-        return Response({"error": "Email delivery is not available right now. Please contact Star Offset."}, status=503)
+        return Response({"error": "Email delivery is not available right now. Please contact Cinta Print."}, status=503)
     try:
         send_mail(
             "Your Vendor Portal User ID",
@@ -136,7 +136,7 @@ def vendor_forgot_password(request):
         return Response(GENERIC_OTP_SENT)  # too soon: keep the code already sent
 
     if not _email_configured():
-        return Response({"error": "Email delivery is not available right now. Please contact Star Offset."}, status=503)
+        return Response({"error": "Email delivery is not available right now. Please contact Cinta Print."}, status=503)
 
     PasswordResetOTP.objects.filter(user=user).delete()
     otp = f"{secrets.randbelow(900000) + 100000}"

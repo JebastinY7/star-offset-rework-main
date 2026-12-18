@@ -65,7 +65,7 @@ export default function Profile() {
               {DETAILS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
               {tags.length > 0 && <div><dt>Specialties</dt><dd className="pf-tags">{tags.map((t) => <span key={t}>{t}</span>)}</dd></div>}
             </dl>
-            <p className="pf-note"><Icon name="info" size={16} /> To change these details, please contact Star Offset Printing.</p>
+            <p className="pf-note"><Icon name="info" size={16} /> To change these details, please contact Cinta Print.</p>
           </section>
         </div>
 

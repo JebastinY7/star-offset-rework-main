@@ -12,7 +12,7 @@ export default function AuthShell({ title, subtitle, children }) {
         </header>
         {children}
       </section>
-      <p className="auth-foot">© {new Date().getFullYear()} Star Offset Printing · Shop Portal</p>
+      <p className="auth-foot">© {new Date().getFullYear()} Cinta Print · Shop Portal</p>
     </main>
   );
 }

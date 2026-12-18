@@ -15,11 +15,11 @@ import requests
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from .api_views import _unread_conversations
+from .api_views import IsSuperuser, _unread_conversations
 from .models import Customer, Order, WhatsappMessage
 from .serializers import whatsapp_message_payload
 from .utils import PHONE_NUMBER_ID, TOKEN, format_phone
@@ -40,6 +40,7 @@ def _date(value):
 
 
 @api_view(["GET"])
+@permission_classes([IsSuperuser])
 def whatsapp_inbox(request):
     """One row per phone number.
     ?q=         name / phone / any message text
@@ -175,6 +176,7 @@ def whatsapp_templates(request):
 
 
 @api_view(["POST"])
+@permission_classes([IsSuperuser])
 def whatsapp_send_template(request, phone):
     """POST {template: "order_completed", params: {customer_name: "...", work_name: "..."}}"""
     phone = str(phone).strip()

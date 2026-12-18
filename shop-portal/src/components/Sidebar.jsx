@@ -1,10 +1,13 @@
-import { useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
-import { errorText } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import api, { errorText } from "../api";
 import { useAuth } from "../AuthContext";
+import { useRealtime } from "../realtime";
 import Icon from "./Icon";
-import { NAV } from "./navConfig";
+import { TOP_NAV, WORKSPACE_NAV, HISTORY_GROUP, ONLINE_NAV, SPECIAL_NAV } from "./navConfig";
 import "../sidebarBrand.css";
+import "../sidebarGroup.css";
+import "../sidebarBadge.css";
 
 const MAX_MB = 2;
 
@@ -27,6 +30,37 @@ export default function Sidebar({ mobileOpen, onClose }) {
   };
 
   const name = shop?.name || "Shop Portal";
+
+  // Messages badge: conversations with unread customer messages (updates live, re-checked every minute)
+  const [unreadChats, setUnreadChats] = useState(0);
+  const canMessage = !!shop?.permissions?.messages;
+  const loadUnread = useCallback(() => {
+    if (!canMessage) return;
+    api.get("/shop/messages/unread/").then((r) => setUnreadChats(r.data.count || 0)).catch(() => {});
+  }, [canMessage]);
+  useEffect(() => { loadUnread(); const t = setInterval(loadUnread, 60000); return () => clearInterval(t); }, [loadUnread]);
+  useRealtime((m) => { if (m.type === "messages" || m.type === "resync") loadUnread(); });
+
+  const allowed = (i) => shop?.permissions?.[i.permission];
+  const workspace = WORKSPACE_NAV.filter(allowed);
+  const historyItems = HISTORY_GROUP.items.filter(allowed);
+
+  // History toggle: opens on its own when the current page is one of its four pages
+  const { pathname } = useLocation();
+  // opening a chat marks it read on the server: re-count when moving between Messages pages
+  useEffect(() => { if (pathname.startsWith("/messages")) { const t = setTimeout(loadUnread, 800); return () => clearTimeout(t); } }, [pathname, loadUnread]);
+  const inHistory = historyItems.some((i) => pathname === i.to || (!i.end && pathname.startsWith(i.to + "/")));
+  const [historyOpen, setHistoryOpen] = useState(inHistory);
+  useEffect(() => { if (inHistory) setHistoryOpen(true); }, [inHistory]);
+
+  const link = (i, sub = false) => (
+    <NavLink key={i.to} to={i.to} end={i.end} title={i.label} onClick={onClose}
+      className={({ isActive }) => `sb-link${sub ? " sb-sub" : ""}${isActive ? " active" : ""}`}>
+      <Icon name={i.icon} size={sub ? 18 : 20} />
+      <span className="sb-label">{i.label}</span>
+      {i.to === "/messages" && canMessage && unreadChats > 0 && <span className="sb-badge" aria-label={`${unreadChats} unread chats`}>{unreadChats > 99 ? "99+" : unreadChats}</span>}
+    </NavLink>
+  );
 
   return (
     <aside className={`sidebar${mobileOpen ? " open" : ""}`}>
@@ -53,18 +87,33 @@ export default function Sidebar({ mobileOpen, onClose }) {
       {error && <div className="sb-logo-error" role="alert">{error}</div>}
 
       <nav className="sb-nav" aria-label="Main">
-        {NAV.map((i) => (
-          <NavLink key={i.to} to={i.to} end={i.end} title={i.label} onClick={onClose}
-            className={({ isActive }) => `sb-link${isActive ? " active" : ""}`}>
-            <Icon name={i.icon} size={20} />
-            <span className="sb-label">{i.label}</span>
-          </NavLink>
-        ))}
+        <div className="sb-section">
+          {TOP_NAV.map((i) => link(i))}
+          {workspace.map((i) => link(i))}
+          {SPECIAL_NAV.map((i) => link(i))}
+
+          {historyItems.length > 0 && (
+            <>
+              <button type="button" id="sb-history-btn" aria-expanded={historyOpen} aria-controls="sb-history-list"
+                title={HISTORY_GROUP.label} onClick={() => setHistoryOpen((v) => !v)}
+                className={`sb-link sb-toggle${inHistory ? " has-active" : ""}${historyOpen ? " open" : ""}`}>
+                <Icon name={HISTORY_GROUP.icon} size={20} />
+                <span className="sb-label">{HISTORY_GROUP.label}</span>
+                <span className="sb-chev"><Icon name="chevron" size={16} /></span>
+              </button>
+              <div id="sb-history-list" className={`sb-sublist${historyOpen ? " open" : ""}`} role="group" aria-labelledby="sb-history-btn">
+                {historyItems.map((i) => link(i, true))}
+              </div>
+            </>
+          )}
+
+          {ONLINE_NAV.map((i) => link(i))}
+        </div>
       </nav>
 
       <div className="sb-help">
         <strong>Need help?</strong>
-        <span>Contact Star Offset</span>
+        <span>Contact Cinta Print</span>
         <NavLink to="/contact" onClick={onClose} className="sb-help-btn"><Icon name="phone" size={16} /> Contact Support</NavLink>
       </div>
     </aside>

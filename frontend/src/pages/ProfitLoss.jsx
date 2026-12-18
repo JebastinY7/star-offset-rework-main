@@ -254,6 +254,59 @@ function ExpensesPanel({ from, to, onChanged }) {
   );
 }
 
+// ---------------------------------------------------------- Shop Order direct costs
+function ShopOrderCostsPanel({ from, to, onChanged }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [remove, setRemove] = useState(null);
+  const load = useCallback(() => {
+    api.get("/shop-order-expenses/", { params: { date_from: from, date_to: to } })
+      .then((r) => { setData(r.data); setError(""); })
+      .catch((e) => setError(errorText(e)));
+  }, [from, to]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true); setError("");
+    try { await api.post("/shop-order-expenses/", form); setForm(null); load(); onChanged(); }
+    catch (err) { setError(errorText(err)); }
+    setBusy(false);
+  };
+  const del = async () => {
+    setBusy(true);
+    try { await api.delete(`/shop-order-expenses/${remove.id}/`); setRemove(null); load(); onChanged(); }
+    catch (err) { setError(errorText(err)); setRemove(null); }
+    setBusy(false);
+  };
+  return (
+    <section className="card od-register pl-expenses">
+      <div className="od-reg-head">
+        <h3>Shop Order Direct Costs<span className="muted">Delivery and other costs for completed orders</span></h3>
+        <button type="button" className="primary bh-btn-ico" disabled={!data?.orders?.length} onClick={() => setForm({ order_id: String(data.orders[0].id), expense_date: to, category: "delivery", amount: "", description: "" })}><Icon name="plus" size={16} />Add Order Cost</button>
+      </div>
+      <p className="muted" style={{ padding: "0 18px" }}>Vendor costs are calculated automatically from Vendor Jobs. Do not enter vendor payments here or in general expenses again.</p>
+      {error && <div className="error" style={{ margin: "0 18px 12px" }}>{error}</div>}
+      <div className="od-table-wrap"><table className="od-table rp-table">
+        <thead><tr><th>Completed Order</th><th>Date</th><th>Type</th><th>Description</th><th className="num">Amount</th><th /></tr></thead>
+        <tbody>
+          {!data?.results?.length && <tr><td colSpan={6} className="od-empty">No direct order costs recorded for completed orders in this period.</td></tr>}
+          {(data?.results || []).map((r) => <tr key={r.id}><td><b>{r.order_no}</b><small>{r.shop_name}</small></td><td>{fmtDay(r.date)}</td><td>{r.category_label}</td><td>{r.description || <span className="muted">—</span>}</td><td className="num"><b>{money(r.amount)}</b></td><td><button type="button" className="danger" title="Delete order cost" aria-label="Delete order cost" onClick={() => setRemove(r)}><Icon name="trash" size={15} /></button></td></tr>)}
+        </tbody>
+      </table></div>
+      {form && <div className="modal-bg"><form className="card modal" role="dialog" aria-modal="true" onSubmit={save}>
+        <h2>Add Shop Order Cost</h2>
+        <label>Completed Order<select required value={form.order_id} onChange={(e) => setForm((f) => ({ ...f, order_id: e.target.value }))}>{(data?.orders || []).map((o) => <option key={o.id} value={o.id}>{o.order_no} · {o.shop_name}</option>)}</select></label>
+        <div className="pl-form-grid"><label>Date<input type="date" required value={form.expense_date} onChange={(e) => setForm((f) => ({ ...f, expense_date: e.target.value }))} /></label><label>Amount (₹)<input type="number" min="0.01" step="0.01" required value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} /></label></div>
+        <label>Cost Type<select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}><option value="delivery">Delivery charge</option><option value="other">Other order expense</option></select></label>
+        <label>Description<input maxLength={200} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="e.g. Courier / packing" /></label>
+        <div className="row"><button type="button" disabled={busy} onClick={() => setForm(null)}>Cancel</button><button type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : "Add Cost"}</button></div>
+      </form></div>}
+      {remove && <div className="modal-bg"><div className="card modal" role="dialog" aria-modal="true"><h2>Delete this order cost?</h2><p>{remove.order_no} · {remove.category_label} · {money(remove.amount)}</p><div className="row"><button disabled={busy} onClick={() => setRemove(null)}>Cancel</button><button className="danger" disabled={busy} onClick={del}>{busy ? "Please wait…" : "Delete"}</button></div></div></div>}
+    </section>
+  );
+}
+
 // ----------------------------------------------------------------------- page
 export default function ProfitLoss() {
   const [sp, setSp] = useSearchParams();
@@ -305,7 +358,7 @@ export default function ProfitLoss() {
           <div className="od-stats rp-stats pl-kpis">
             <div className="od-stat billed rp-kpi">
               <b>{money(s.revenue)}</b><span>Revenue</span>
-              <small>Printing sales + other income</small>
+              <small>Bills + completed Shop Orders + other income</small>
             </div>
             <div className="od-stat outstanding rp-kpi">
               <b>{money(s.total_expenses)}</b><span>Total Expenses</span>
@@ -321,6 +374,7 @@ export default function ProfitLoss() {
         </div>
       )}
 
+      <ShopOrderCostsPanel key={`shop-costs-${from}|${to}`} from={from} to={to} onChanged={refresh} />
       <ExpensesPanel key={`${from}|${to}`} from={from} to={to} onChanged={refresh} />
     </>
   );

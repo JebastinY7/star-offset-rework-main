@@ -6,7 +6,7 @@ import "../realtime.css";
 
 // Pop-up that slides in when something happens (new order, price quote, order ready ...). Click it to open the page.
 // Also keeps the live connection open for as long as the signed-in area is on screen.
-const ICON = { whatsapp_message: "message", shop_order: "store", vendor_ready: "truck", vendor_quote: "tag" };
+const ICON = { whatsapp_message: "message", shop_order: "store", vendor_ready: "truck", vendor_quote: "tag", price_enquiry: "tag" };
 const SHOW_MS = 7000;
 const MAX = 3;
 

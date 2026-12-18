@@ -115,7 +115,7 @@ export default function Dashboard() {
             <div className="vd-empty">
               <span className="vd-empty-ico"><Icon name="receipt" size={26} /></span>
               <b>No jobs yet</b>
-              <p>When Star Offset gives you printing work, it will show up here.</p>
+              <p>When Cinta Print gives you printing work, it will show up here.</p>
             </div>
           )}
 

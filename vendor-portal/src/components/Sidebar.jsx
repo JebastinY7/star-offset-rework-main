@@ -1,3 +1,4 @@
+import BrandLogo from "./BrandLogo";
 import { NavLink } from "react-router-dom";
 import Icon from "./Icon";
 import { NAV } from "./navConfig";
@@ -7,8 +8,7 @@ export default function Sidebar({ stats, open, onNavigate }) {
   return (
     <aside className={`sidebar${open ? " open" : ""}`} aria-label="Main navigation">
       <div className="sb-brand">
-        <span className="sb-logo"><img src="/images/logo.png" alt="" /></span>
-        <div><strong>Star Offset Printing</strong><span>Vendor Portal</span></div>
+        <BrandLogo />
       </div>
 
       <nav className="sb-nav">

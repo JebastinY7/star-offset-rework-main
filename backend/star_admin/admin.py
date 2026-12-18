@@ -16,6 +16,5 @@ class ShopOrderAdmin(admin.ModelAdmin):
     list_display = ("order_no", "shop", "items_count", "total_amount", "status", "created_at")
     list_filter = ("status",)
     search_fields = ("shop__name", "id")
-    list_editable = ("status",)
     readonly_fields = ("shop", "items_count", "total_amount", "delivery_date", "instructions", "created_at", "updated_at")
     inlines = [ShopOrderItemInline]

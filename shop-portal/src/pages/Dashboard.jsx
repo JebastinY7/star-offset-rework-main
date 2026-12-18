@@ -7,6 +7,7 @@ import { formatMoney, useWallet } from "../WalletContext";
 import Icon from "../components/Icon";
 import "../orderspage.css"; // order status badges (.ord-badge)
 import "../dashboard.css";
+import DashboardCinta from "./DashboardCinta";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -27,10 +28,16 @@ const PIPELINE = [
   ["awaiting_payment", "Awaiting payment"],
   ["payment_confirmed", "Payment confirmed"],
   ["in_production", "In production"],
+  ["ready", "Ready for pickup"],
   ["completed", "Completed"],
 ];
 
 export default function Dashboard() {
+  const { shop } = useAuth();
+  return shop?.dashboard_style === "cinta" ? <DashboardCinta /> : <ShopDashboard />;
+}
+
+function ShopDashboard() {
   const { shop } = useAuth();
   const { count: cartCount } = useCart();
   const { balance, transactions, loading: walletLoading } = useWallet();
@@ -49,7 +56,7 @@ export default function Dashboard() {
 
   const counts = data?.counts;
   const n = (key) => counts?.[key] ?? 0;
-  const inProgress = n("submitted") + n("awaiting_payment") + n("payment_confirmed") + n("in_production");
+  const inProgress = n("submitted") + n("awaiting_payment") + n("payment_confirmed") + n("in_production") + n("ready");
   const awaiting = n("awaiting_payment");
   const recent = (data?.results || []).slice(0, 5);
   const recentTxns = (transactions || []).slice(0, 4);
@@ -102,7 +109,7 @@ export default function Dashboard() {
           <span className="dx-alert-ico"><Icon name="info" size={20} /></span>
           <span className="dx-alert-text">
             <b>{awaiting} order{awaiting === 1 ? " is" : "s are"} awaiting payment</b>
-            <small>Complete the payment so Star Offset can start production.</small>
+            <small>Complete the payment so Cinta Print can start production.</small>
           </span>
           <span className="dx-alert-go">View orders <Icon name="arrow" size={15} /></span>
         </Link>
@@ -146,7 +153,7 @@ export default function Dashboard() {
               <div className="dx-empty">
                 <span className="dx-empty-ico"><Icon name="receipt" size={24} /></span>
                 <b>No orders yet</b>
-                <p>Choose a printing service and place your first order with Star Offset.</p>
+                <p>Choose a printing service and place your first order with Cinta Print.</p>
                 <Link to="/orders/new" className="dx-btn accent"><Icon name="plus" size={16} /> Place an Order</Link>
               </div>
             )}

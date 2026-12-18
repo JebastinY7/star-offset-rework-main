@@ -1,4 +1,4 @@
-"""Vendors: outside printers who receive part of a shop order OR a manual (admin-created) order from Star Offset.
+"""Vendors: outside printers who receive part of a shop order OR a manual (admin-created) order from Cinta Print.
 
 Add this line at the very END of star_admin/models.py so Django finds the models:
     from .vendor_models import Vendor, VendorJob  # noqa: E402,F401
@@ -13,14 +13,14 @@ from .models import Order, OrderItem, ShopOrder, ShopOrderItem
 # a job in one of these states holds its items (rejected / cancelled jobs free them again)
 TAKEN_STATUSES = ["assigned", "accepted", "in_progress", "ready", "completed"]
 
-# PRICE REQUESTS (quotes). Before work is given out, Star Offset can ask one or more vendors "what will you charge for this?".
+# PRICE REQUESTS (quotes). Before work is given out, Cinta Print can ask one or more vendors "what will you charge for this?".
 # Each request is a VendorJob that has not started yet:
-#   enquiry       Star Offset asked, the vendor has not answered
-#   quoted        the vendor sent a price (quoted_price)           -> Star Offset assigns (job becomes "assigned"), counters with its own price, or marks it not suitable
-#   countered     Star Offset answered a quote with its own price (counter_price) -> the vendor accepts it (back to "quoted" at that price),
-#                 sends a new price (also "quoted"), or declines. Star Offset can only assign once the vendor is "quoted" (= agreed / priced).
+#   enquiry       Cinta Print asked, the vendor has not answered
+#   quoted        the vendor sent a price (quoted_price)           -> Cinta Print assigns (job becomes "assigned"), counters with its own price, or marks it not suitable
+#   countered     Cinta Print answered a quote with its own price (counter_price) -> the vendor accepts it (back to "quoted" at that price),
+#                 sends a new price (also "quoted"), or declines. Cinta Print can only assign once the vendor is "quoted" (= agreed / priced).
 #   declined      the vendor said it cannot do the work
-#   not_selected  Star Offset did not take this quote (another vendor was chosen, or the price was not OK)
+#   not_selected  Cinta Print did not take this quote (another vendor was chosen, or the price was not OK)
 # A request does NOT hold its items, so several vendors can be asked about the same items at the same time.
 QUOTE_OPEN = ["enquiry", "quoted", "countered"]
 QUOTE_STATUSES = QUOTE_OPEN + ["declined", "not_selected"]
@@ -50,23 +50,23 @@ class Vendor(models.Model):
 
 
 class VendorJob(models.Model):
-    """The part of one order that Star Offset gives to one vendor (one or more of its items).
+    """The part of one order that Cinta Print gives to one vendor (one or more of its items).
 
     The order is EITHER a shop-portal order (order + items) OR a manual order made in Admin > Orders
     (manual_order + manual_items). Exactly one of the two is filled."""
     STATUS_CHOICES = [
-        ("enquiry", "Quote requested"),   # Star Offset asked the vendor for a price
-        ("quoted", "Quoted"),             # the vendor sent a price, waiting for Star Offset
-        ("countered", "Counter offer"),   # Star Offset proposed its own price, waiting for the vendor
+        ("enquiry", "Quote requested"),   # Cinta Print asked the vendor for a price
+        ("quoted", "Quoted"),             # the vendor sent a price, waiting for Cinta Print
+        ("countered", "Counter offer"),   # Cinta Print proposed its own price, waiting for the vendor
         ("declined", "Declined to quote"),  # the vendor cannot do this work
-        ("not_selected", "Not selected"),   # Star Offset went with another vendor / price
+        ("not_selected", "Not selected"),   # Cinta Print went with another vendor / price
         ("assigned", "New"),
         ("accepted", "Accepted"),
         ("in_progress", "In Production"),
         ("ready", "Ready"),
-        ("completed", "Completed"),   # set by Star Offset after pickup / delivery
-        ("rejected", "Rejected"),     # vendor declined - Star Offset reassigns
-        ("cancelled", "Cancelled"),   # Star Offset withdrew the job
+        ("completed", "Completed"),   # set by Cinta Print after pickup / delivery
+        ("rejected", "Rejected"),     # vendor declined - Cinta Print reassigns
+        ("cancelled", "Cancelled"),   # Cinta Print withdrew the job
     ]
 
     order = models.ForeignKey(ShopOrder, on_delete=models.CASCADE, related_name="vendor_jobs", null=True, blank=True)
@@ -75,17 +75,17 @@ class VendorJob(models.Model):
     manual_items = models.ManyToManyField(OrderItem, related_name="vendor_jobs", blank=True)
     vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="jobs")
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="assigned")
-    vendor_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # what Star Offset pays
+    vendor_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # what Cinta Print pays
     quoted_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # the vendor's price for the WHOLE job (price request)
     quoted_at = models.DateTimeField(null=True, blank=True)
-    counter_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # Star Offset's counter offer for the WHOLE job
-    counter_note = models.TextField(blank=True, default="")   # Star Offset -> vendor, sent with the counter offer
+    counter_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # Cinta Print's counter offer for the WHOLE job
+    counter_note = models.TextField(blank=True, default="")   # Cinta Print -> vendor, sent with the counter offer
     countered_at = models.DateTimeField(null=True, blank=True)
     # every price move of the negotiation, oldest first: [{by: "vendor"|"admin", kind: "quote"|"counter"|"accept", price, note, at}]
     negotiation = models.JSONField(default=list, blank=True)
     due_date = models.DateField(null=True, blank=True)
-    instructions = models.TextField(blank=True, default="")   # Star Offset -> vendor
-    vendor_note = models.TextField(blank=True, default="")    # vendor -> Star Offset
+    instructions = models.TextField(blank=True, default="")   # Cinta Print -> vendor
+    vendor_note = models.TextField(blank=True, default="")    # vendor -> Cinta Print
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

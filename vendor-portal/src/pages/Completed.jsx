@@ -7,7 +7,7 @@ import StatusJobsPage from "../components/StatusJobsPage";
 const thisMonth = () => new Date().toLocaleDateString("en-CA").slice(0, 7); // YYYY-MM
 const csv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
-// work Star Offset has collected / closed. Filter by month, export that month as a CSV file.
+// work Cinta Print has collected / closed. Filter by month, export that month as a CSV file.
 export default function Completed() {
   const [month, setMonth] = useState(thisMonth());
   const [busy, setBusy] = useState(false);
@@ -32,7 +32,7 @@ export default function Completed() {
 
   return (
     <StatusJobsPage
-      title="Completed Work" subtitle="All work completed and received by Star Offset Printing."
+      title="Completed Work" subtitle="All work completed and received by Cinta Print."
       status="completed" dateHead="Completed Date" dateOf={(r) => r.updated_at}
       params={{ month: month || undefined }} empty={month ? "No work was completed in this month." : "No work has been completed yet."}
       headerRight={

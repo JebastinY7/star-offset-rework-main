@@ -15,7 +15,7 @@ import Pagination from "../components/Pagination";
 const PAGE_SIZE = 10;
 const MIN_PASSWORD_LEN = 6; // same rule as the server
 const TITLE = "Vendor Management";
-const SUBTITLE = "Manage outside printers who produce jobs for Star Offset and their portal access.";
+const SUBTITLE = "Manage outside printers who produce jobs for Cinta Print and their portal access.";
 
 const cleanMobile = (v) => {
   let d = v.replace(/\D/g, "");

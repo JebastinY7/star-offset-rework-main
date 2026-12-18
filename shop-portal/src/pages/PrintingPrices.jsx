@@ -4,6 +4,7 @@ import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 import VisitingCardSetup from "../components/VisitingCardSetup";
 import InvitationSetup from "../components/InvitationSetup";
+import { isCombinedXeroxCategory, isHiddenService, printTypeKey } from "../serviceConfig";
 
 const PAGE_SIZE = 9;
 const KINDS = [
@@ -18,18 +19,6 @@ const SORTS = [
 ];
 const money = (v) => `₹${Number(v).toLocaleString("en-IN")}`;
 
-// Accept both the new display labels and legacy database category names.
-const printTypeKey = (name = "") => {
-  const n = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  if (n.includes("executive bond")) return "bond";
-  if (n.includes("inkjet") && (n.includes("color") || n.includes("colour"))) return "inkjet";
-  if (n.includes("laser") && (n.includes("color") || n.includes("colour"))) return "laser";
-  if ((n.includes("black white") || n.includes("black and white")) && !n.includes("color")) return "bw";
-  return "";
-};
-const isCombinedXeroxCategory = (name = "") =>
-  /xerox\s+black\s*(?:&|and)\s*color/i.test(name) ||
-  /black\s*(?:&|and)\s*color\s*xerox/i.test(name);
 
 export default function PrintingPrices() {
   const [params, setParams] = useSearchParams();
@@ -50,6 +39,18 @@ export default function PrintingPrices() {
       .catch((e) => { setError(errorText(e)); setServices([]); });
   }, []);
 
+  // the top search bar links here with ?open=invitation / ?open=visiting-card to open that price panel directly
+  const openSetup = params.get("open");
+  useEffect(() => {
+    if (!openSetup) return;
+    if (openSetup === "invitation") setSelectedInvitationService({ type: "invitation", name: "Invitation" });
+    if (openSetup === "visiting-card") setSelectedVisitingService({ type: "visiting-card", name: "Visiting Card" });
+    const next = new URLSearchParams(params);
+    next.delete("open");
+    setParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [openSetup]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // change a filter; any change except paging goes back to page 1
   const update = (changes) => {
     const next = new URLSearchParams(params);
@@ -60,7 +61,7 @@ export default function PrintingPrices() {
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const raw = (services || []).filter((s) => !isCombinedXeroxCategory(s.name));
+    const raw = (services || []).filter((s) => !isCombinedXeroxCategory(s.name) && !isHiddenService(s.name));
     const printItems = raw.filter((s) => Boolean(printTypeKey(s.name)));
     const others = raw.filter((s) => !printTypeKey(s.name));
     const minPrintPrice = printItems.reduce(

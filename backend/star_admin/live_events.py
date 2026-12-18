@@ -4,6 +4,7 @@
     shop wallet payment completes      -> that shop's bell + toast, and its balance refreshes
     vendor is asked for a price / given work / job cancelled or completed -> that vendor's toast + list refresh
     customer WhatsApp message arrives  -> staff WhatsApp badge refreshes + a bell notification
+    customer WhatsApp message to a shop -> that shop's Messages badge + inbox refresh + bell notification
 (Staff bell notifications are created by notify() in notification_models.py and pushed there.)
 
 Connected from StarAdminConfig.ready(). Every handler swallows its own errors: a live-update problem must never
@@ -15,7 +16,7 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from . import push, realtime
-from .models import ShopOrder, ShopWalletTransaction, WhatsappMessage
+from .models import ShopOrder, ShopWalletTransaction, ShopWhatsappMessage, WhatsappMessage
 from .notification_models import notify, notify_shop
 from .vendor_models import VendorJob
 
@@ -94,7 +95,7 @@ def vendor_job_saved(sender, instance, created, raw=False, **kwargs):
             event = ("price_request", "New price request", f"{ref} - please send your price.", "/price-requests")
         elif new == "countered":
             price = f" Rs. {instance.counter_price:,.2f}" if instance.counter_price is not None else ""
-            event = ("price_counter", "Counter offer received", f"Star Offset offered{price} for {ref} - accept it or send a new price.", "/price-requests")
+            event = ("price_counter", "Counter offer received", f"Cinta Print offered{price} for {ref} - accept it or send a new price.", "/price-requests")
         elif new == "assigned":
             text = f"Your price was accepted. {ref} is now yours." if old in ("enquiry", "quoted", "countered") else f"{ref} has been given to you."
             event = ("new_work", "New work assigned", text, f"/assigned/{instance.pk}")
@@ -122,3 +123,17 @@ def whatsapp_saved(sender, instance, created, raw=False, **kwargs):
             notify("whatsapp_message", f"WhatsApp: {who}", text, f"/messages/{instance.phone}")
         except Exception:  # noqa: BLE001
             logger.exception("Live WhatsApp event failed")
+
+
+# ------------------------------------------------------------------ WhatsApp (Shop Portal inbox)
+@receiver(post_save, sender=ShopWhatsappMessage, dispatch_uid="live_shop_whatsapp_in")
+def shop_whatsapp_saved(sender, instance, created, raw=False, **kwargs):
+    if created and not raw and instance.direction == "in":
+        try:
+            realtime.push_shop(instance.shop_id, {"type": "messages"})  # Messages badge + open inbox / chat re-read
+            who = instance.customer_name or instance.phone
+            kind = (instance.message_type or "text").lower()
+            text = (instance.body or "").strip() or ("Sent a " + kind if kind != "text" else "New message")
+            notify_shop(instance.shop_id, "whatsapp", f"WhatsApp: {who}", text, f"/messages/{instance.phone}")
+        except Exception:  # noqa: BLE001
+            logger.exception("Live shop WhatsApp event failed")

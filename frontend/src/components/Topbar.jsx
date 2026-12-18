@@ -20,7 +20,8 @@ export default function Topbar({ user, onMenu, onToggleCollapse, onLogout }) {
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [menuOpen]);
 
-  const initial = (user.username || "?").charAt(0).toUpperCase();
+  const display = user.name || user.username;
+  const initial = (display || "?").charAt(0).toUpperCase();
 
   return (
     <header className="topbar no-print">
@@ -42,7 +43,7 @@ export default function Topbar({ user, onMenu, onToggleCollapse, onLogout }) {
           <button type="button" className="user-btn" onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen}>
             <span className="avatar">{initial}</span>
             <span className="user-meta only-desktop">
-              <strong>{user.username}</strong>
+              <strong>{display}</strong>
               <small>{user.role}</small>
             </span>
             <Icon name="chevron" size={16} className={`chev${menuOpen ? " open" : ""}`} />
@@ -51,14 +52,12 @@ export default function Topbar({ user, onMenu, onToggleCollapse, onLogout }) {
           {menuOpen && (
             <div className="dropdown" role="menu">
               <div className="dropdown-head">
-                <strong>{user.username}</strong>
+                <strong>{display}</strong>
                 <small>{user.role}</small>
               </div>
-              {user.is_superuser && (
-                <Link to="/settings" role="menuitem" onClick={() => setMenuOpen(false)}>
-                  <Icon name="settings" size={17} /> Settings
-                </Link>
-              )}
+              <Link to="/profile" role="menuitem" onClick={() => setMenuOpen(false)}>
+                <Icon name="user" size={17} /> Profile
+              </Link>
               <button type="button" role="menuitem" className="dd-logout" onClick={onLogout}>
                 <Icon name="logout" size={17} /> Logout
               </button>

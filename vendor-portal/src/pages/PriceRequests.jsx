@@ -6,20 +6,20 @@ import { fmtDate } from "../components/StatusChip";
 import "../quotes.css";
 
 // Vendor Portal > Price Requests (replaces the old Price List page)
-// Star Offset asks "what will you charge for this work?" - the vendor answers with ONE total price (and an optional note).
-// If Star Offset likes the price the request becomes a normal job in Assigned Work; otherwise it ends up under "Closed".
-// NEGOTIATION: Star Offset can answer a price with its own "counter offer" (status "countered"). The vendor then accepts it,
-// sends a new price, or says it cannot do the work. Once the vendor has agreed / priced, Star Offset assigns the work.
+// Cinta Print asks "what will you charge for this work?" - the vendor answers with ONE total price (and an optional note).
+// If Cinta Print likes the price the request becomes a normal job in Assigned Work; otherwise it ends up under "Closed".
+// NEGOTIATION: Cinta Print can answer a price with its own "counter offer" (status "countered"). The vendor then accepts it,
+// sends a new price, or says it cannot do the work. Once the vendor has agreed / priced, Cinta Print assigns the work.
 // API: GET /vendor/quotes/?status=open|closed   POST /vendor/quotes/<id>/ {action: "quote", price, note} | {action: "accept_counter", note} | {action: "decline", note}
 
 const TABS = [["open", "Open"], ["closed", "Closed"]];
 const rupees = (v) => (v === null || v === undefined || v === "" ? "—" : `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const pcs = (n) => `${Number(n || 0).toLocaleString("en-IN")} pcs`;
 
-// how the price moved so far: you quoted -> Star Offset offered -> you accepted / quoted again ...
+// how the price moved so far: you quoted -> Cinta Print offered -> you accepted / quoted again ...
 const STEP = {
   "vendor-quote": (p) => <>You quoted <b>{rupees(p)}</b></>,
-  "admin-counter": (p) => <>Star Offset offered <b>{rupees(p)}</b></>,
+  "admin-counter": (p) => <>Cinta Print offered <b>{rupees(p)}</b></>,
   "vendor-accept": (p) => <>You accepted <b>{rupees(p)}</b></>,
 };
 function Negotiation({ steps }) {
@@ -83,7 +83,7 @@ function QuoteCard({ q, onDone }) {
       </ul>
 
       {(q.message || q.order_note) && (
-        <div className="pr-msg"><Icon name="chat" size={15} /><div><small>Message from Star Offset</small><p>{[q.message, q.order_note].filter(Boolean).join("\n")}</p></div></div>
+        <div className="pr-msg"><Icon name="chat" size={15} /><div><small>Message from Cinta Print</small><p>{[q.message, q.order_note].filter(Boolean).join("\n")}</p></div></div>
       )}
 
       <Negotiation steps={q.negotiation} />
@@ -91,7 +91,7 @@ function QuoteCard({ q, onDone }) {
       {countered && (
         <div className="pr-offer">
           <div className="pr-offer-top"><Icon name="rupee" size={16} /><div>
-            <small>Star Offset's counter offer</small>
+            <small>Cinta Print's counter offer</small>
             <b>{rupees(q.counter_price)}</b>
             <span>total{offerPer ? ` · ${rupees(offerPer)} per piece for ${pcs(q.qty)}` : ""} · sent {fmtDate(q.countered_at)}</span>
           </div></div>
@@ -109,7 +109,7 @@ function QuoteCard({ q, onDone }) {
       {q.open ? (
         <form className="pr-form" onSubmit={sendQuote}>
           {error && <div className="alert error"><span>{error}</span></div>}
-          {quoted && <p className="pr-state"><Icon name="checkcircle" size={15} /> You quoted <b>{rupees(q.quoted_price)}</b> on {fmtDate(q.quoted_at)}. Waiting for Star Offset to decide - you can still change your price.</p>}
+          {quoted && <p className="pr-state"><Icon name="checkcircle" size={15} /> You quoted <b>{rupees(q.quoted_price)}</b> on {fmtDate(q.quoted_at)}. Waiting for Cinta Print to decide - you can still change your price.</p>}
           <div className="pr-grid">
             <div className="field">
               <label htmlFor={`pr-p-${q.id}`}>{countered ? "Your new price for this work (₹)" : "Your total price for this work (₹)"} {!countered && <b className="req">*</b>}</label>
@@ -122,7 +122,7 @@ function QuoteCard({ q, onDone }) {
             </div>
           </div>
           {declining && (
-            <p className="pr-warn">Tell Star Offset why you cannot do this work (optional), then press <b>Confirm - cannot do</b>.</p>
+            <p className="pr-warn">Tell Cinta Print why you cannot do this work (optional), then press <b>Confirm - cannot do</b>.</p>
           )}
           <div className="pr-actions">
             {!declining
@@ -136,8 +136,8 @@ function QuoteCard({ q, onDone }) {
         </form>
       ) : (
         <div className="pr-closed">
-          {q.status === "declined" && <p>You told Star Offset you cannot do this work.</p>}
-          {q.status === "not_selected" && <p>{q.quoted_price ? <>Your price of <b>{rupees(q.quoted_price)}</b> was not selected.</> : "This request was closed by Star Offset."} Thank you for replying.</p>}
+          {q.status === "declined" && <p>You told Cinta Print you cannot do this work.</p>}
+          {q.status === "not_selected" && <p>{q.quoted_price ? <>Your price of <b>{rupees(q.quoted_price)}</b> was not selected.</> : "This request was closed by Cinta Print."} Thank you for replying.</p>}
           {q.vendor_note && <p className="muted">Your note: {q.vendor_note}</p>}
         </div>
       )}
@@ -169,7 +169,7 @@ export default function PriceRequests() {
     <div className="pr">
       <div className="aw-head">
         <h1>Price Requests</h1>
-        <p>Star Offset asks what you would charge for a piece of work. Send your price - Star Offset may accept it or offer a different price, and you can reply until you agree. Once agreed, the work is assigned to you.</p>
+        <p>Cinta Print asks what you would charge for a piece of work. Send your price - Cinta Print may accept it or offer a different price, and you can reply until you agree. Once agreed, the work is assigned to you.</p>
       </div>
 
       <div className="pr-tabs" role="tablist">

@@ -37,7 +37,7 @@ export default function Invoice() {
       <div className="invoice-shop">
         <img src="/images/logo.png" alt="" className="shop-logo" />
         <div>
-          <h1>Star Offset Printing</h1>
+          <h1>Cinta Print</h1>
           <p>1/116, Puthanchanthai Jn, Maruthancode Post</p>
           <p>K.K District - 629163</p>
           <p><Icon name="phone" size={13} /> +91 9488634058</p>
@@ -101,7 +101,7 @@ export default function Invoice() {
         <p>Customer Signature</p>
         <div className="sign-right">
           <img src="/images/signature.png" alt="" className="signature-img" />
-          <p>For <b>STAR OFFSET PRINTING</b></p>
+          <p>For <b>Cinta Print</b></p>
         </div>
       </div>
 

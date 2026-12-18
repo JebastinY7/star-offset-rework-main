@@ -1,11 +1,12 @@
 """Contact Support for shops.
 
     GET  /api/shop/support/   -> {contact: {...}, orders: [{id, order_no, date}, ...]}   (orders = the shop's latest, for the "related order" picker)
-    POST /api/shop/support/   {topic, message, order_id?}                                  -> emails Star Offset; replies go to the shop's email
+    POST /api/shop/support/   {topic, message, order_id?}                                  -> emails Cinta Print; replies go to the shop's email
 
-Star Offset's contact details default to the ones printed on its invoices.  They can be changed without a
+Cinta Print's contact details default to the ones printed on its invoices.  They can be changed without a
 code change in the backend .env:  SUPPORT_PHONE, SUPPORT_WHATSAPP, SUPPORT_EMAIL, SUPPORT_ADDRESS, SUPPORT_HOURS.
-Messages go to SUPPORT_EMAIL, else ORDER_EMAIL, else the company email below.
+The contact-form message goes to SUPPORT_EMAIL (default support@cintaprint.in) and is sent as "Cinta Print Support".
+Optional SUPPORT_FROM_EMAIL sets the sender address (a configured Workspace alias); default is DEFAULT_FROM_EMAIL.
 """
 import logging
 import os
@@ -13,6 +14,7 @@ import os
 from django.conf import settings as django_settings
 from django.core.cache import cache
 from django.core.mail import EmailMessage
+from email.utils import formataddr, parseaddr
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
@@ -21,11 +23,11 @@ from .shop_portal_api import IsShopUser
 
 logger = logging.getLogger(__name__)
 
-COMPANY = "Star Offset Printing"
+COMPANY = "Cinta Print"
 DEFAULTS = {
-    "phone": "+91 9488634058",
-    "whatsapp": "+91 9488634058",
-    "email": "staroffsets@gmail.com",
+    "phone": "+91 97914 16513",
+    "whatsapp": "+91 97914 16513",
+    "email": "support@cintaprint.in",
     "address": "1/116, Puthanchanthai Jn, Maruthancode Post, K.K District - 629163",
     "hours": "",  # shown only when set
 }
@@ -84,7 +86,9 @@ def shop_support(request):
     if sent >= HOURLY_LIMIT:
         return Response({"error": "You have sent several messages in the last hour. Please wait a little, or call us."}, status=429)
 
-    to_addr = os.getenv("SUPPORT_EMAIL") or os.getenv("ORDER_EMAIL") or DEFAULTS["email"]
+    to_addr = _contact()["email"]  # SUPPORT_EMAIL in .env (default support@cintaprint.in)
+    from_raw = os.getenv("SUPPORT_FROM_EMAIL") or getattr(django_settings, "DEFAULT_FROM_EMAIL", None) or ""
+    from_addr = formataddr((COMPANY + " Support", parseaddr(from_raw)[1])) if parseaddr(from_raw)[1] else None
     body = "\n".join([
         f"SUPPORT MESSAGE - {TOPICS[topic]}", "",
         f"Shop: {shop.name} (SHOP-{shop.id:04d})",
@@ -94,7 +98,7 @@ def shop_support(request):
         f"Related order: {order.order_no if order else 'None'}", "",
         message,
     ])
-    msg = EmailMessage(f"Shop support: {TOPICS[topic]} - {shop.name}", body, getattr(django_settings, "DEFAULT_FROM_EMAIL", None),
+    msg = EmailMessage(f"Shop support: {TOPICS[topic]} - {shop.name}", body, from_addr,
                        [to_addr], reply_to=[shop.email] if shop.email else None)
     try:
         msg.send(fail_silently=False)
