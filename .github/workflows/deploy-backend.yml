@@ -1,0 +1,169 @@
+
+name: Cinta Print Backend Deployment
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "backend/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cintaprint-backend-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Django backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install and validate backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cintaprint_deploy
+          chmod 600 ~/.ssh/cintaprint_deploy
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload backend to staging
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/cintaprint_deploy "$VPS_USER@$VPS_HOST" \
+            "rm -rf /tmp/cintaprint-backend-staging && mkdir -p /tmp/cintaprint-backend-staging"
+
+          rsync -az \
+            --exclude='.env' \
+            --exclude='venv/' \
+            --exclude='__pycache__/' \
+            --exclude='*.pyc' \
+            -e "ssh -i ~/.ssh/cintaprint_deploy" \
+            backend/ \
+            "$VPS_USER@$VPS_HOST:/tmp/cintaprint-backend-staging/"
+
+      - name: Deploy backend with backup and rollback
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/cintaprint_deploy "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+
+          LIVE=/var/www/cintaprint
+          STAGE=/tmp/cintaprint-backend-staging
+          BACKUP=/var/www/cintaprint-backend-backups/$(date +%Y%m%d-%H%M%S)
+
+          mkdir -p "$BACKUP"
+
+          test -f "$STAGE/manage.py"
+          test -f "$LIVE/.env"
+          test -x "$LIVE/venv/bin/python"
+          test -d "$LIVE/staticfiles"
+
+          tar -czf "$BACKUP/backend-code.tar.gz" \
+            --exclude='./.env' \
+            --exclude='./.env.save' \
+            --exclude='./venv' \
+            --exclude='./staticfiles' \
+            --exclude='./media' \
+            --exclude='./artwork_private' \
+            -C "$LIVE" .
+
+          tar -czf "$BACKUP/staticfiles.tar.gz" \
+            -C "$LIVE/staticfiles" .
+
+          restore() {
+            echo "Deployment failed. Starting rollback..."
+
+            trap - ERR
+            set +e
+
+            find "$LIVE" -mindepth 1 -maxdepth 1 \
+              ! -name '.env' \
+              ! -name '.env.save' \
+              ! -name 'venv' \
+              ! -name 'staticfiles' \
+              ! -name 'media' \
+              ! -name 'artwork_private' \
+              -exec rm -rf -- {} +
+
+            tar -xzf "$BACKUP/backend-code.tar.gz" -C "$LIVE"
+
+            find "$LIVE/staticfiles" -mindepth 1 -delete
+            tar -xzf "$BACKUP/staticfiles.tar.gz" -C "$LIVE/staticfiles"
+
+            sudo -n /usr/bin/systemctl restart cintaprint
+            sleep 3
+
+            if sudo -n /usr/bin/systemctl is-active --quiet cintaprint; then
+              echo "Rollback service restart completed."
+            else
+              echo "WARNING: Rollback service restart failed."
+              return 1
+            fi
+          }
+
+          trap restore ERR
+
+          rsync -a \
+            --exclude='.env' \
+            --exclude='.env.save' \
+            --exclude='venv/' \
+            --exclude='staticfiles/' \
+            --exclude='media/' \
+            --exclude='artwork_private/' \
+            --exclude='__pycache__/' \
+            --exclude='*.pyc' \
+            --exclude='*.pyo' \
+            "$STAGE/" "$LIVE/"
+
+          cd "$LIVE"
+          source venv/bin/activate
+
+          python manage.py check
+
+          python manage.py migrate --check
+
+          python manage.py collectstatic --noinput
+
+          sudo -n /usr/bin/systemctl restart cintaprint
+          sleep 3
+
+          sudo -n /usr/bin/systemctl is-active --quiet cintaprint
+
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8001/ -o /dev/null
+
+          curl --fail --silent --show-error \
+            https://api.cintaprint.in/ -o /dev/null
+
+          trap - ERR
+
+          echo "Backend deployment completed successfully."
+          echo "Backup location: $BACKUP"
+          REMOTE
