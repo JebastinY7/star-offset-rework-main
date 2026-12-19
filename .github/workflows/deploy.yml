@@ -1,0 +1,131 @@
+
+name: Cinta Print Frontend Deployment
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "frontend/**"
+      - "shop-portal/**"
+      - "vendor-portal/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cintaprint-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build and deploy frontends
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Admin
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Shop
+        working-directory: shop-portal
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Vendor
+        working-directory: vendor-portal
+        run: |
+          npm ci
+          npm run build
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cintaprint_deploy
+          chmod 600 ~/.ssh/cintaprint_deploy
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload frontend builds to staging
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          for portal in admin shop vendor; do
+            ssh -i ~/.ssh/cintaprint_deploy "$VPS_USER@$VPS_HOST" \
+              "mkdir -p /tmp/cintaprint-deploy/$portal"
+          done
+
+          rsync -az --delete -e "ssh -i ~/.ssh/cintaprint_deploy" \
+            frontend/dist/ "$VPS_USER@$VPS_HOST:/tmp/cintaprint-deploy/admin/"
+
+          rsync -az --delete -e "ssh -i ~/.ssh/cintaprint_deploy" \
+            shop-portal/dist/ "$VPS_USER@$VPS_HOST:/tmp/cintaprint-deploy/shop/"
+
+          rsync -az --delete -e "ssh -i ~/.ssh/cintaprint_deploy" \
+            vendor-portal/dist/ "$VPS_USER@$VPS_HOST:/tmp/cintaprint-deploy/vendor/"
+
+      - name: Deploy with backups
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/cintaprint_deploy "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+
+          LIVE=/var/www/cintaprint-frontends
+          STAGE=/tmp/cintaprint-deploy
+          BACKUP=/var/www/cintaprint-deploy-backups/$(date +%Y%m%d-%H%M%S)
+
+          mkdir -p "$BACKUP"
+
+          for portal in admin shop vendor; do
+            test -f "$STAGE/$portal/index.html"
+            tar -czf "$BACKUP/$portal.tar.gz" -C "$LIVE/$portal" .
+          done
+
+          restore() {
+            echo "Deployment failed. Restoring previous frontends..."
+            for portal in admin shop vendor; do
+              if [ -f "$BACKUP/$portal.tar.gz" ]; then
+                find "$LIVE/$portal" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+                tar -xzf "$BACKUP/$portal.tar.gz" -C "$LIVE/$portal"
+              fi
+            done
+          }
+
+          trap restore ERR
+
+          for portal in admin shop vendor; do
+            rsync -a --delete "$STAGE/$portal/" "$LIVE/$portal/"
+          done
+
+          trap - ERR
+          echo "Frontend deployment completed."
+          REMOTE
+
+      - name: Verify live websites
+        run: |
+          for site in \
+            https://admin.cintaprint.in \
+            https://shop.cintaprint.in \
+            https://vendor.cintaprint.in; do
+            curl --fail --silent --show-error --retry 5 --retry-delay 3 "$site" -o /dev/null
+            echo "Verified: $site"
+          done
