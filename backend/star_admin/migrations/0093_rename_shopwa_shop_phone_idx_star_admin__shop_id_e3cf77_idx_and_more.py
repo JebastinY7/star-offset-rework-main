@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('star_admin', '0092_shoporder_profit_costs'),
+        ('star_admin', '0091_repair_shop_workspace_schema'),
     ]
 
     operations = [
