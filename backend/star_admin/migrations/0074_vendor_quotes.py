@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    """Vendor price requests (quotes): Cinta Print asks vendors for a price before assigning work.
+    """Vendor price requests (quotes): Star Offset asks vendors for a price before assigning work.
 
     * VendorJob gets quoted_price / quoted_at and four new statuses (enquiry, quoted, declined, not_selected)
     * the vendor Price List is removed (VendorRate) - vendors now quote per piece of work instead

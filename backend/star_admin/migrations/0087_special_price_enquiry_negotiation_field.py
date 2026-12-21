@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("star_admin", "0088_special_price_enquiry_negotiation")]
+    dependencies = [("star_admin", "0086_special_price_enquiry_negotiation")]
 
     operations = [
         migrations.AddField(

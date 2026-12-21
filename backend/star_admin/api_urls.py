@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import activity_api, api_views, dashboard_api, directory_api, auth_api, live_api, membership_api, messages_api, notifications_api, offers_api, profile_api, pnl_api, push_api, reports_analysis_api, reports_api, reports_home_api, settings_api, shop_my_orders_api, shop_logo_api, shop_orders_api, shop_password_api, shop_portal_api, shop_invoice_api, shop_pricing_api, shop_profile_api, shop_recovery_api, shop_support_api, shop_requests_api, shop_workspace_api, shop_reports_messages_api, shop_whatsapp_api, special_price_enquiry_api, shops_api, shop_orders_admin_api, shop_payments_api, vendor_portal_api, vendor_recovery_api, vendor_support_api, vendors_admin_api, wallet_api
+from . import profile_api, special_price_enquiry_api, shop_whatsapp_api, shop_reports_messages_api, shop_workspace_api, reports_home_api, reports_analysis_api, directory_api, dashboard_api, activity_api, api_views, auth_api, live_api, membership_api, messages_api, notifications_api, offers_api, paper_price_api, pnl_api, push_api, reports_api, settings_api, shop_my_orders_api, shop_logo_api, shop_orders_api, shop_password_api, shop_portal_api, shop_invoice_api, shop_pricing_api, shop_profile_api, shop_recovery_api, shop_support_api, shop_requests_api, shops_api, shop_orders_admin_api, shop_payments_api, vendor_portal_api, vendor_recovery_api, vendor_support_api, vendors_admin_api, wallet_api
 
 router = DefaultRouter()
 router.register("customers", api_views.CustomerViewSet, basename="api-customers")
@@ -9,7 +9,7 @@ router.register("customers", api_views.CustomerViewSet, basename="api-customers"
 
 urlpatterns = [
     path("auth/csrf/", api_views.csrf),
-    path("auth/me/", profile_api.me),  # same as api_views.me + name / email / phone
+    path("auth/me/", profile_api.me),
     path("profile/", profile_api.profile),
     path("profile/password/", profile_api.profile_password),
     path("auth/login/", auth_api.sign_in),  # one sign-in for admin + staff
@@ -19,9 +19,9 @@ urlpatterns = [
     path("auth/reset-password/", auth_api.reset_password),
     path("auth/logout/", api_views.logout_view),
     path("dashboard/", api_views.dashboard),
-    path("directory/shops/", directory_api.directory_shops),        # Customers page (staff + admin, read only)
+    path("directory/shops/", directory_api.directory_shops),
     path("directory/vendors/", directory_api.directory_vendors),
-    path("dashboard/overview/", dashboard_api.dashboard_overview),  # Cinta Print dashboard (shop orders + vendor work)
+    path("dashboard/overview/", dashboard_api.dashboard_overview),
     path("customers/live-search/", api_views.live_search_customers),
     # billing screen helpers
     path("billing/meta/", api_views.billing_meta),
@@ -70,10 +70,8 @@ urlpatterns = [
     path("membership-history/<int:pk>/", membership_api.membership_delete),
     # reports (admin only) - see reports_api.py
     path("reports/overview/", reports_api.reports_overview),
-    # Reports landing page: shop orders + vendors (admin only) - see reports_home_api.py. Must stay above reports/<kind>/
     path("reports/home/", reports_home_api.reports_home),
     path("reports/home/export/", reports_home_api.reports_home_export),
-    # Shop / Vendor Performance + Work Analysis (admin only) - see reports_analysis_api.py. Must stay above reports/<kind>/
     path("reports/analysis/<str:kind>/", reports_analysis_api.analysis),
     path("reports/analysis/<str:kind>/export/", reports_analysis_api.analysis_export),
     # profit & loss + expense entries (admin only) - see pnl_api.py. Must stay above reports/<kind>/
@@ -87,12 +85,14 @@ urlpatterns = [
     path("reports/<str:kind>/export/", reports_api.report_export),
     # settings (admin only)
     path("settings/membership/", api_views.settings_membership),
+    path("settings/paper-prices/", paper_price_api.settings_paper_prices),
     path("settings/admin-password/", api_views.settings_admin_password),
     path("settings/staff/", settings_api.settings_staff),
     path("settings/staff/<int:pk>/", settings_api.settings_staff_detail),
     path("settings/staff/<int:pk>/toggle/", settings_api.settings_staff_toggle),
     path("settings/staff/<int:pk>/password/", settings_api.settings_staff_password),
     path("settings/activity/", activity_api.activity_log),
+
     # shop portal orders (main ERP staff view)
     path("admin/shop-orders/", shop_orders_admin_api.admin_shop_orders),
     path("admin/shop-orders/<int:pk>/", shop_orders_admin_api.admin_shop_order_detail),
@@ -109,12 +109,8 @@ urlpatterns = [
     path("shop/messages/chat/<str:phone>/template/", shop_whatsapp_api.shop_whatsapp_send_template),
     path("shop/messages/templates/", shop_whatsapp_api.shop_whatsapp_templates),
     path("shop/messages/sent/", shop_reports_messages_api.shop_sent_messages),
-    # Optional manual workspace modules; distinct from existing online shop ordering.
     path("shop/workspace/<str:module>/", shop_workspace_api.workspace_records),
     path("shop/workspace/<str:module>/<int:pk>/", shop_workspace_api.workspace_record_detail),
-    # Put fixed/specific workspace endpoints before the generic <resource> routes.
-    # Otherwise "memberships" is captured as a generic resource and returns
-    # "Unknown workspace resource" before shop_memberships can handle it.
     path("shop/workspace-api/memberships/", shop_workspace_api.shop_memberships),
     path("shop/workspace-api/membership-settings/", shop_workspace_api.shop_membership_settings),
     path("shop/workspace-api/offers/", shop_workspace_api.shop_offer_collection),

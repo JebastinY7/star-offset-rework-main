@@ -10,7 +10,7 @@ export const NAV = [
   { to: "/completed", label: "Completed", icon: "checkcircle", built: true },
   { to: "/price-requests", label: "Price Requests", icon: "quote", badge: "quotes", built: true },
   { to: "/history", label: "History", icon: "history" },
-]; 
+];
 export function pageTitle(pathname) {
   const item = NAV.find((item) => item.to === pathname);
 

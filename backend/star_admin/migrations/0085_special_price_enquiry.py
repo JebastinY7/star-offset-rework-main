@@ -2,7 +2,7 @@ from django.db import migrations, models
 import django.db.models.deletion
 
 class Migration(migrations.Migration):
-    dependencies = [("star_admin", "0086_shop_reports_messages_modules")]
+    dependencies = [("star_admin", "0084_shop_dashboard_style_shop_module_billing_and_more")]
     operations = [
         migrations.CreateModel(
             name="SpecialPriceEnquiry",

@@ -9,7 +9,7 @@ def backfill_completed_at(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("star_admin", "0091_shoporder_enquiry")]
+    dependencies = [("star_admin", "0089_shoporder_enquiry")]
     operations = [
         migrations.AddField(model_name="shoporder", name="completed_at", field=models.DateTimeField(blank=True, db_index=True, null=True)),
         migrations.RunPython(backfill_completed_at, migrations.RunPython.noop),

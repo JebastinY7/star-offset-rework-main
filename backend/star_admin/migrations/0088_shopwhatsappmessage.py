@@ -4,7 +4,7 @@ import django.db.models.deletion
 
 
 class Migration(migrations.Migration):
-    dependencies = [("star_admin", "0089_special_price_enquiry_negotiation_field")]
+    dependencies = [("star_admin", "0087_special_price_enquiry_negotiation_field")]
 
     operations = [
         migrations.CreateModel(
