@@ -63,9 +63,9 @@ export default function Cart() {
         <span className="done-icon"><Icon name="check" size={26} /></span>
         <h1>Request submitted</h1>
         <p className="muted">
-          Your quotation request <b>{done.request_no}</b> with {done.items} item{done.items !== 1 ? "s" : ""} has been sent to Star Offset.
+          Your quotation request <b>{done.request_no}</b> with {done.items} item{done.items !== 1 ? "s" : ""} has been sent to Cinta Print.
           {Number(done.amount) > 0 && <> Estimated total <b>{money(done.amount)}</b>{done.unpriced > 0 ? `, plus ${done.unpriced} item${done.unpriced !== 1 ? "s" : ""} to be quoted.` : "."}</>}
-          {Number(done.amount) === 0 && " Star Offset will quote the price."}
+          {Number(done.amount) === 0 && " Cinta Print will quote the price."}
         </p>
         <div className="done-actions">
           <button type="button" className="primary" onClick={() => nav("/")}>Go to Dashboard</button>
@@ -115,8 +115,8 @@ export default function Cart() {
             <h3>Summary</h3>
             <div className="sum-row"><span>Items</span><b>{items.length}</b></div>
             <div className="sum-row total"><span>Estimated total</span><b>{priced.length ? money(total) : "—"}</b></div>
-            {unpriced > 0 && <p className="muted small">{unpriced} item{unpriced !== 1 ? "s" : ""} will be priced by Star Offset.</p>}
-            <p className="muted small">Prices are estimates. Star Offset confirms the final quotation.</p>
+            {unpriced > 0 && <p className="muted small">{unpriced} item{unpriced !== 1 ? "s" : ""} will be priced by Cinta Print.</p>}
+            <p className="muted small">Prices are estimates. Cinta Print confirms the final quotation.</p>
             {error && <p className="alert error">{error}</p>}
             <button type="button" className="primary big" disabled={busy} onClick={submit}>{busy ? "Submitting…" : "Submit Quotation Request"}</button>
             <Link to="/prices" className="back-link keep">Continue browsing</Link>

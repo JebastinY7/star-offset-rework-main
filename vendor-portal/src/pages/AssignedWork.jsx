@@ -47,7 +47,7 @@ export default function AssignedWork() {
     <div className="aw">
       <div className="aw-head">
         <h1>Assigned Work</h1>
-        <p>All work assigned to you by Star Offset Printing.</p>
+        <p>All work assigned to you by Cinta Print.</p>
       </div>
 
       <form className="aw-filters" onSubmit={search}>

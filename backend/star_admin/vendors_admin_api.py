@@ -2,7 +2,7 @@
 
 Vendors (superuser only)
     GET   /api/settings/vendors/?q=&status=       list (+ job counts)
-    GET   /api/settings/vendor-works/             every work Star Offset does (offset + digital price-list categories): [{key, name, kinds}]
+    GET   /api/settings/vendor-works/             every work Cinta Print does (offset + digital price-list categories): [{key, name, kinds}]
                                                   A name that exists in both lists is ONE work with kinds ["normal", "digital"].
     POST  /api/settings/vendors/                  {name, owner_name, phone, email, password, address?, specialties?, works?:[work names], notes?}
                                                   The vendor's User ID (<year>V0001, <year>V0002 ... - restarts every year) is generated here, never typed.
@@ -30,7 +30,7 @@ Jobs (staff or admin)
                                                   status "assigned"      ACCEPT a received quote: the job is given to that vendor at the quoted price,
                                                                          its other open price requests for the same items are closed (not_selected),
                                                                          the job + artwork is e-mailed ({send_email?}) -> {job, email}
-                                                  status "countered"     NEGOTIATE: answer a received quote with Star Offset's own price
+                                                  status "countered"     NEGOTIATE: answer a received quote with Cinta Print's own price
                                                                          {status:"countered", counter_price, counter_note?, send_email?}. The vendor sees it in the
                                                                          Vendor Portal and accepts it (the job becomes "quoted" at that price), sends a new price,
                                                                          or declines. Can be repeated while the request is open. -> {job, email}
@@ -242,7 +242,7 @@ def _email_job(job):
                     attach.append((f"Item{number.get(it['id'], 0)}_{f.get('name')}", data, mimetypes.guess_type(f.get("name") or "")[0] or "application/octet-stream"))
 
         lines = [f"NEW WORK {job.job_no}  (order {job.order_no})", "",
-                 f"Hello {vendor.owner_name},", "Star Offset Printing has given you the work below.", ""]
+                 f"Hello {vendor.owner_name},", "Cinta Print has given you the work below.", ""]
         lines += [part for b in blocks for part in (b, "")]
         lines.append(f"Due date: {job.due_date.strftime('%d %b %Y') if job.due_date else 'Not specified'}")
         if job.vendor_price is not None:
@@ -282,7 +282,7 @@ def _email_quote_request(job):
             blocks.append("\n".join([f"Item {n}: {it['service_name']}", f"Quantity: {int(it['qty'] or 0):,}",
                                      f"Specifications: {spec or 'Not specified'}"]))
         lines = [f"PRICE REQUEST {job.job_no}  (order {job.order_no})", "",
-                 f"Hello {vendor.owner_name},", "Star Offset Printing would like your price for the work below.", ""]
+                 f"Hello {vendor.owner_name},", "Cinta Print would like your price for the work below.", ""]
         lines += [part for b in blocks for part in (b, "")]
         lines.append(f"Needed by: {job.due_date.strftime('%d %b %Y') if job.due_date else 'Not specified'}")
         lines.append(f"Message: {job.instructions or 'None'}")
@@ -302,7 +302,7 @@ def _email_quote_request(job):
 
 
 def _email_counter_offer(job):
-    """E-mail the vendor that Star Offset answered its quote with a counter offer. Never raises.
+    """E-mail the vendor that Cinta Print answered its quote with a counter offer. Never raises.
     -> {"sent": bool, "to": str, "error": str|None}"""
     vendor = job.vendor
     result = {"sent": False, "to": vendor.email, "error": None}
@@ -310,7 +310,7 @@ def _email_counter_offer(job):
         lines = [f"COUNTER OFFER {job.job_no}  (order {job.order_no})", "",
                  f"Hello {vendor.owner_name},",
                  f"Thank you for your price of Rs. {job.quoted_price:,.2f}." if job.quoted_price is not None else "Thank you for your reply.",
-                 f"Star Offset Printing would like to offer Rs. {job.counter_price:,.2f} for the whole job.", "",
+                 f"Cinta Print would like to offer Rs. {job.counter_price:,.2f} for the whole job.", "",
                  f"Message: {job.counter_note or 'None'}"]
         portal = os.getenv("VENDOR_PORTAL_URL", "").strip()
         lines += ["", "Please sign in to the Vendor Portal > Price Requests to accept this price, send a new price, or say you cannot do the work."
@@ -667,7 +667,7 @@ def admin_vendor_job_detail(request, pk):
         job.instructions = str(d["instructions"] or "").strip()[:2000]; fields.append("instructions")
     nxt = d.get("status")
     accepted = countered = False
-    if nxt == "countered":  # NEGOTIATE: answer the vendor's quote with Star Offset's own price
+    if nxt == "countered":  # NEGOTIATE: answer the vendor's quote with Cinta Print's own price
         if job.status not in ("quoted", "countered"):
             return Response({"error": "You can only make a counter offer on a quote the vendor has sent."}, status=400)
         try:

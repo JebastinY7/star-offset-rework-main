@@ -82,6 +82,26 @@ export function downloadReport(kind, file, params = {}) {
   window.open(`/api/reports/${kind}/export/?${qs.toString()}`, "_blank");
 }
 
+
+// ---- Reports landing page filters: period + order source + shop + vendor, kept in the URL
+//      (?date_from=&date_to=&source=&shop=&vendor=) so they travel from the Reports page into each report
+export const SOURCES = [["", "All Sources"], ["shop", "Partner Shops"], ["customer", "Direct Customers (coming soon)", true]];
+
+// the applied filters, read (and validated) from the URL
+export function filtersFromParams(sp) {
+  const { from, to } = periodFromParams(sp);
+  const source = SOURCES.some(([v, , off]) => v === sp.get("source") && !off) ? sp.get("source") : "";
+  const shop = /^\d+$/.test(sp.get("shop") || "") ? sp.get("shop") : "";
+  const vendor = /^\d+$/.test(sp.get("vendor") || "") ? sp.get("vendor") : "";
+  return { from, to, source, shop, vendor };
+}
+
+// the same filters as API / URL parameters (empty ones left out)
+export const filterParams = ({ from, to, source, shop, vendor }) => ({
+  date_from: from, date_to: to, ...(source && { source }), ...(shop && { shop }), ...(vendor && { vendor }),
+});
+export const filterQuery = (f) => new URLSearchParams(filterParams(f)).toString();
+
 export const REPORTS = {
   sales: { title: "Sales Report", blurb: "Sales trends, bills and discounts", icon: "chart", tone: "gold" },
   collections: { title: "Collection Report", blurb: "Payments by date and payment mode", icon: "card", tone: "green" },

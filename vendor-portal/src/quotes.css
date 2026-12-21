@@ -44,7 +44,7 @@
 .vchip.enquiry { background:#fef3c7; color:#92400e; } .vchip.quoted { background:#d9e6fb; color:#1d4ed8; }
 .vchip.countered { background:#ede9fe; color:#5b21b6; }
 .vchip.declined { background:#fee2e2; color:#991b1b; } .vchip.not_selected { background:#e2e8f0; color:#334155; }
-/* counter offer from Star Offset + price history */
+/* counter offer from Cinta Print + price history */
 .pr-offer { display:flex; flex-direction:column; gap:10px; padding:14px 16px; border-radius:12px; background:#f5f3ff; border:1px solid #ddd6fe; }
 .pr-offer-top { display:flex; gap:10px; align-items:flex-start; color:#5b21b6; }
 .pr-offer-top small { display:block; font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }

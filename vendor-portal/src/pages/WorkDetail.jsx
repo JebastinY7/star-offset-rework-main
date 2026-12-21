@@ -86,7 +86,7 @@ export default function WorkDetail() {
                       {l.file_links.map((f, k) => <li key={k}>
                         {f.url
                           ? <a href={f.url} className="wd-file" title={`Download ${f.name}`}><Icon name="download" size={14} /> {f.name}</a>
-                          : <span className="wd-file off" title="Star Offset will send this file to you separately"><Icon name="mail" size={14} /> {f.name} <small>sent separately</small></span>}
+                          : <span className="wd-file off" title="Cinta Print will send this file to you separately"><Icon name="mail" size={14} /> {f.name} <small>sent separately</small></span>}
                       </li>)}
                     </ul>
                   </div>}

@@ -2,6 +2,23 @@ import { useEffect, useState } from "react";
 import api, { errorText } from "./api";
 
 export const MAX_QTY = 1000000;
+
+// services kept out of Printing Prices, the search box and Place an Order (matched by name, ignoring case, spaces and hyphens)
+const HIDDEN_SERVICES = ["scanning", "printout"];
+export const isHiddenService = (name = "") => HIDDEN_SERVICES.includes(String(name).toLowerCase().replace(/[^a-z0-9]+/g, ""));
+
+// Accept both the new display labels and legacy database category names.
+export const printTypeKey = (name = "") => {
+  const n = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (n.includes("executive bond")) return "bond";
+  if (n.includes("inkjet") && (n.includes("color") || n.includes("colour"))) return "inkjet";
+  if (n.includes("laser") && (n.includes("color") || n.includes("colour"))) return "laser";
+  if ((n.includes("black white") || n.includes("black and white")) && !n.includes("color")) return "bw";
+  return "";
+};
+export const isCombinedXeroxCategory = (name = "") =>
+  /xerox\s+black\s*(?:&|and)\s*color/i.test(name) ||
+  /black\s*(?:&|and)\s*color\s*xerox/i.test(name);
 export const money = (v) => `₹${Number(v).toLocaleString("en-IN")}`;
 const opt = (value, label) => ({ value: String(value), label });
 

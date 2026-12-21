@@ -4,7 +4,7 @@ import api, { errorText } from "../api";
 import AuthShell from "../components/AuthShell";
 import { InfoIcon } from "../components/AuthIcons";
 
-// "Forgot User ID?": the shop types the email registered with Star Offset and the User ID is emailed to it.
+// "Forgot User ID?": the shop types the email registered with Cinta Print and the User ID is emailed to it.
 export default function ForgotUserId() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);

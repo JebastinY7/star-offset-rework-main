@@ -224,7 +224,7 @@ def forgot_user_id(request):
         return Response({"error": "Email delivery is not available right now. Please ask the admin."}, status=503)
     try:
         send_mail(
-            "Your Star Offset User ID",
+            "Your Cinta Print User ID",
             f"Hello {_who(user)},\n\n"
             f"Your User ID is: {user.username}\n\n"
             "Use it on the sign-in page together with your password.\n"
@@ -259,7 +259,7 @@ def forgot_password(request):
         return Response({"error": "Email delivery is not available right now. Please ask the admin."}, status=503)
     try:
         send_mail(
-            "Reset your Star Offset password",
+            "Reset your Cinta Print password",
             f"Hello {_who(user)},\n\n"
             f"Open this link to choose a new password for User ID {user.username}:\n\n"
             f"{_reset_link(request, user)}\n\n"

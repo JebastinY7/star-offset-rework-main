@@ -61,7 +61,7 @@ export default function OrderForm() {
   if (!items.length && prepared) {
     return <div className="order-form-page">
       <div className="page-head"><div><h1>Place Order</h1><p className="muted">Your order has been sent.</p></div></div>
-      <div className="card cart-empty"><span className="action-icon"><Icon name="check" size={22} /></span><h3>Order sent</h3><p className="muted">Your order for {sentCount} item(s) was emailed to Star Offset with your artwork files attached.</p><Link to="/prices" className="btn-link primary">Back to Printing Prices <Icon name="arrow" size={16} /></Link></div>
+      <div className="card cart-empty"><span className="action-icon"><Icon name="check" size={22} /></span><h3>Order sent</h3><p className="muted">Your order for {sentCount} item(s) was emailed to Cinta Print with your artwork files attached.</p><Link to="/prices" className="btn-link primary">Back to Printing Prices <Icon name="arrow" size={16} /></Link></div>
     </div>;
   }
 
@@ -75,7 +75,7 @@ export default function OrderForm() {
   return (
     <div className="order-form-page">
       <div className="page-head">
-        <div><h1>Place Order</h1><p className="muted">Review all items, attach your artwork and send the complete order to Star Offset.</p></div>
+        <div><h1>Place Order</h1><p className="muted">Review all items, attach your artwork and send the complete order to Cinta Print.</p></div>
         <Link to="/cart" className="btn-link">Back to Order Cart</Link>
       </div>
 

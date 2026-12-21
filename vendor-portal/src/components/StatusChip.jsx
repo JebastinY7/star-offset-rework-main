@@ -5,7 +5,7 @@ export const fmtDate = (iso) => {
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
-// what Star Offset pays the vendor; "—" when not set yet
+// what Cinta Print pays the vendor; "—" when not set yet
 export const money = (v) => (v !== null && v !== undefined && v !== "" ? `₹${Number(v).toLocaleString("en-IN")}` : "—");
 
 // pass the whole job row: a past-due open job shows as "Overdue" whatever its real status is

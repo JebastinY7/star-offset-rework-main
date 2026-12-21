@@ -1,0 +1,277 @@
+/* Workspace overrides: (1) light-mode fixes for places where the shop-portal global styles differ from the admin styles
+   the workspace pages were built on, (2) the dark theme for Customers, Billing, Orders and Quotations (and their
+   detail / form / invoice pages).
+   Import AFTER styles.css and dark.css (see main.jsx). */
+
+/* ============ 1. light-mode alignment fixes ============ */
+/* The admin content area is full width; the shop portal centres .content at 1180px, which shifted every workspace page. */
+main.content:has(> .workspace-ui) { max-width:none; margin:0; }
+
+/* shop-portal buttons are inline-flex + gap; the admin ones are plain inline-block */
+:where(.workspace-ui) button { display:inline-block; align-items:normal; justify-content:normal; gap:0; }
+:where(.workspace-ui) button.big { padding:12px 28px; font-size:16px; width:auto; }            /* shop: width:100% */
+:where(.workspace-ui) button.primary { background:var(--gold); border-color:var(--gold); color:#fff; font-weight:600; }  /* shop: green */
+:where(.workspace-ui) input, :where(.workspace-ui) select { padding:8px 10px; max-width:none; width:100%; }
+:where(.workspace-ui) :is(input, select, textarea):focus { outline:revert; border-color:#d1d5db; }
+
+/* classes the shop portal defines with a different meaning */
+:where(.workspace-ui) .req { display:inline; margin:0; padding:0; border:0; border-radius:0; background:none; gap:0; font-size:inherit; color:var(--red); }
+:where(.workspace-ui) .stat-label { font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; color:#6b7280; }
+:where(.workspace-ui) .stat-value { font-size:22px; font-weight:700; line-height:normal; }
+:where(.workspace-ui) .dash-stat .stat-value { font-size:24px; line-height:1.1; }
+:where(.workspace-ui) .dash-stats { grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; }
+:where(.workspace-ui) .link-btn { padding:0; gap:0; font-size:13px; font-weight:600; color:#92400e; }
+:where(.workspace-ui) .link-btn:hover { color:#92400e; text-decoration:underline; }
+:where(.workspace-ui) .back-link { display:inline; gap:0; margin-bottom:0; font-size:inherit; font-weight:600; color:var(--ink); text-decoration:none; }
+:where(.workspace-ui) .back-link:hover { color:var(--ink); text-decoration:underline; }
+:where(.workspace-ui) .muted { font-size:13px; }
+:where(.workspace-ui) .modal-bg { z-index:80; }   /* above the shop sidebar (30) and top bar (20) */
+
+/* src/orders.css (shop order detail) has an unscoped .od-head that clashes with the workspace Orders header */
+:where(.workspace-ui) .od-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+:where(.workspace-ui) .od-head h1 { margin:0 0 2px; }
+:where(.workspace-ui) .od-head p { margin:0; }
+
+/* ============ 2. dark theme ============ */
+@media screen {
+html[data-theme="dark"] .workspace-ui {
+  color:var(--ink);
+  --dk-surface:var(--surface); --dk-surface-2:var(--surface-2); --dk-surface-3:var(--surface-3); --dk-surface-4:#303030;
+  --dk-border:var(--line); --dk-border-soft:#222; --dk-border-strong:var(--field-line);
+  --dk-text:var(--ink); --dk-text-2:var(--text-2); --dk-muted:var(--muted); --dk-ink-bg:#333;
+  --border:var(--field-line); --text:var(--ink); --input-bg:var(--surface-2); --primary:#d2a84a;
+}
+/* fields, placeholders, readonly, invoice text */
+html[data-theme="dark"] .workspace-ui :is(input, select, textarea) { background:var(--surface-2); color:var(--ink); }
+html[data-theme="dark"] .workspace-ui ::placeholder { color:#8a8a8a; }
+html[data-theme="dark"] .workspace-ui .invoice-card, html[data-theme="dark"] .workspace-ui .summary-box { color:var(--ink); }
+/* shop-portal dark rules that would otherwise paint the required-star like a requirements box */
+html[data-theme="dark"] .workspace-ui .req { border:0; background:none; color:var(--red); }
+html[data-theme="dark"] .workspace-ui .bd .card { border:1px solid var(--dk-border); }
+
+/* ---- ported from the admin dark.css (same selectors as the light rules, scoped to the workspace) ---- */
+/* ---- styles.css ---- */
+html[data-theme="dark"] .workspace-ui button { border:1px solid var(--dk-border-strong);background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui button.primary { background:var(--gold);border-color:var(--gold);color:#fff }
+html[data-theme="dark"] .workspace-ui button.danger { color:var(--red);border-color:var(--red) }
+html[data-theme="dark"] .workspace-ui input, html[data-theme="dark"] .workspace-ui select { border:1px solid var(--dk-border-strong) }
+html[data-theme="dark"] .workspace-ui .card { background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .error { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .bad { color:var(--red) }
+html[data-theme="dark"] .workspace-ui .stat { background:var(--dk-surface);border-left:4px solid var(--gold) }
+html[data-theme="dark"] .workspace-ui .stat-label { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui th, html[data-theme="dark"] .workspace-ui td { border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .modal-bg { background:rgba(0,0,0,.45) }
+html[data-theme="dark"] .workspace-ui .modal label { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui label { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui input[readonly] { background:var(--dk-surface-3) }
+html[data-theme="dark"] .workspace-ui .muted { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .ok { color:var(--green) }
+html[data-theme="dark"] .workspace-ui .warn { color:#f8ba72 }
+html[data-theme="dark"] .workspace-ui .suggest { border:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .suggest-item:hover { background:#342e1d }
+html[data-theme="dark"] .workspace-ui .cust-box { background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui .srow.final { border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .invoice-card { background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .invoice-top { border-bottom:2px solid var(--gold) }
+html[data-theme="dark"] .workspace-ui .invoice-table th { background:var(--dk-surface-3) }
+html[data-theme="dark"] .workspace-ui textarea { border:1px solid var(--dk-border-strong) }
+html[data-theme="dark"] .workspace-ui .success { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .stat-chip { border-left:4px solid var(--gold);background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .stat-chip.on { background:#342e1d }
+html[data-theme="dark"] .workspace-ui .stat-chip.overdue { border-left-color:var(--red) }
+html[data-theme="dark"] .workspace-ui .status { border:0 }
+html[data-theme="dark"] .workspace-ui .status.pending { background:#473e18;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .status.progress { background:#1a283b;color:#8aa1eb }
+html[data-theme="dark"] .workspace-ui .status.completed { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .status.delivered { background:var(--dk-surface-4);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .status.cancelled { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .toggle { border:0;background:none;color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .notes-row td { background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui table.mini { background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .dash-stat { --tone:var(--gold);border-top:3px solid var(--tone);background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .dash-stat.gold { --tone:#e2c77d }
+html[data-theme="dark"] .workspace-ui .dash-stat.blue { --tone:#5b8af0 }
+html[data-theme="dark"] .workspace-ui .dash-stat.purple { --tone:#7c3aed }
+html[data-theme="dark"] .workspace-ui .dash-stat.green { --tone:#91f0b4 }
+html[data-theme="dark"] .workspace-ui .dash-stat-icon { color:var(--tone);background:color-mix(in srgb, var(--tone) 14%, var(--dk-surface)) }
+html[data-theme="dark"] .workspace-ui .dash-card { --tone:#e2c77d;border-top:3px solid var(--tone) }
+html[data-theme="dark"] .workspace-ui .dash-card.due { --tone:#e76c6c }
+html[data-theme="dark"] .workspace-ui .dash-card.orders { --tone:#3b82f6 }
+html[data-theme="dark"] .workspace-ui .dash-card.member { --tone:#f7be5f }
+html[data-theme="dark"] .workspace-ui .dash-card.bills { --tone:#e2c77d }
+html[data-theme="dark"] .workspace-ui .dash-card.quotes { --tone:#7c3aed }
+html[data-theme="dark"] .workspace-ui .dash-card.activity { --tone:#91f0b4 }
+html[data-theme="dark"] .workspace-ui .dash-card-head a { color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .dash-card thead th { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .dash-list li { border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .dash-list li:last-child { border-bottom:0 }
+html[data-theme="dark"] .workspace-ui .dash-link { color:inherit }
+html[data-theme="dark"] .workspace-ui .dash-link span { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .dash-dot { background:#9ca3af }
+html[data-theme="dark"] .workspace-ui .dash-dot.pending { background:#f59e0b }
+html[data-theme="dark"] .workspace-ui .dash-dot.progress { background:#3b82f6 }
+html[data-theme="dark"] .workspace-ui .dash-dot.completed { background:#22c55e }
+html[data-theme="dark"] .workspace-ui .dash-dot.delivered { background:#6b7280 }
+html[data-theme="dark"] .workspace-ui .dash-dot.overdue { background:var(--red) }
+html[data-theme="dark"] .workspace-ui .pill { background:var(--dk-surface-3);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .pill.amber { background:#473e18;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .pill.red { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .dash-activity li { border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .dash-activity li:last-child { border-bottom:0 }
+html[data-theme="dark"] .workspace-ui .act-icon { background:var(--dk-surface-3);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .act-icon.bill { background:#342e1d;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .act-icon.quotation { background:#211e30;color:#9d6fe6 }
+html[data-theme="dark"] .workspace-ui .act-icon.order { background:#1a283b;color:#8aa1eb }
+html[data-theme="dark"] .workspace-ui .act-icon.customer { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .dash-stat.red { --tone:#e76c6c }
+html[data-theme="dark"] .workspace-ui .dash-stat.orange { --tone:#f7be5f }
+html[data-theme="dark"] .workspace-ui .pill.green { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .pill.blue { background:#1a283b;color:#8aa1eb }
+html[data-theme="dark"] .workspace-ui .act-icon.membership { background:#473e18;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .act-icon.points { background:#211e30;color:#9d6fe6 }
+html[data-theme="dark"] .workspace-ui .section-label { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .req { color:var(--red) }
+html[data-theme="dark"] .workspace-ui .link-btn { border:0;background:none;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .back-link { color:var(--ink) }
+html[data-theme="dark"] .workspace-ui .search-box .icon { color:#9ca3af }
+html[data-theme="dark"] .workspace-ui .modal-head { border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .modal-foot { border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .avatar-lg { background:var(--dk-ink-bg);color:var(--gold) }
+html[data-theme="dark"] .workspace-ui .cust-tabs { border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .cust-tabs button { border:0;background:none;border-bottom:2px solid transparent;color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .cust-tabs button:hover { color:var(--ink) }
+html[data-theme="dark"] .workspace-ui .cust-tabs button.on { color:var(--ink);border-bottom-color:var(--gold) }
+html[data-theme="dark"] .workspace-ui .pgn button.on { background:var(--gold);border-color:var(--gold);color:#fff }
+html[data-theme="dark"] .workspace-ui .pgn-gap { color:#9ca3af }
+html[data-theme="dark"] .workspace-ui .kv-grid > div > span:first-child { color:var(--dk-muted) }
+/* ---- pages/billhistory.css ---- */
+html[data-theme="dark"] .workspace-ui .od-stat.billed { --tone:#e2c77d }
+html[data-theme="dark"] .workspace-ui .od-stat.received { --tone:#91f0b4 }
+html[data-theme="dark"] .workspace-ui .od-stat.outstanding { --tone:#e76c6c }
+html[data-theme="dark"] .workspace-ui .od-stat.outstanding b { color:#ec8383 }
+html[data-theme="dark"] .workspace-ui .bh-table .bh-no { color:var(--ink) }
+html[data-theme="dark"] .workspace-ui .bh-table .bh-no:hover { color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .status.paid { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .status.partial { background:#473e18;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .status.due { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .bh-ico { --c:var(--dk-text-2);border:1px solid var(--dk-border);background:var(--dk-surface);color:var(--c) }
+html[data-theme="dark"] .workspace-ui .bh-ico:hover, html[data-theme="dark"] .workspace-ui .bh-ico:focus-visible { background:color-mix(in srgb, var(--c) 10%, var(--dk-surface));border-color:var(--c);outline:0 }
+html[data-theme="dark"] .workspace-ui .bh-ico.view { --c:#5b8af0 }
+html[data-theme="dark"] .workspace-ui .bh-ico.edit { --c:#f9b886 }
+html[data-theme="dark"] .workspace-ui .bh-ico.print { --c:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bh-ico.delete { --c:#e76c6c }
+html[data-theme="dark"] .workspace-ui .bh-ico::after { background:var(--dk-ink-bg);color:#fff }
+html[data-theme="dark"] .workspace-ui .bh-ico::before { border:5px solid transparent;border-top-color:#111827;border-bottom:0 }
+html[data-theme="dark"] .workspace-ui .bd-back { color:var(--ink) }
+html[data-theme="dark"] .workspace-ui .card.bd-sec { --tone:#e2c77d;border-top:4px solid var(--tone) }
+html[data-theme="dark"] .workspace-ui .card.bd-sec.customer { --tone:#5b8af0 }
+html[data-theme="dark"] .workspace-ui .card.bd-sec.invoice { --tone:#e2c77d }
+html[data-theme="dark"] .workspace-ui .card.bd-sec.items { --tone:#7c3aed }
+html[data-theme="dark"] .workspace-ui .card.bd-sec.payments { --tone:#91f0b4 }
+html[data-theme="dark"] .workspace-ui .bd-sec-head h3 { color:var(--tone) !important }
+html[data-theme="dark"] .workspace-ui .bd-sec-head { background:var(--dk-surface-2);border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .bd-sec-head h3 { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bd-sec-body .srow span:first-child { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bd-sec-body .srow.final span:first-child { color:var(--ink) }
+html[data-theme="dark"] .workspace-ui .bd-table th { background:var(--dk-surface-2);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bd-table tfoot td { border-bottom:0;background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui .bd-spec { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bd-empty { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .bd-note { border-top:1px solid var(--dk-border);color:var(--dk-muted) }
+/* ---- pages/billing.css ---- */
+html[data-theme="dark"] .workspace-ui .bl-no { background:#342e1d;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .bl-title { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bl-pop { background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .suggest-item.on { background:#342e1d }
+html[data-theme="dark"] .workspace-ui .bl-cust { background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui .bl-cust small { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .bl-tag { background:var(--dk-surface-3);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bl-tag.member { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .bl-tag.shop { background:#1a283b;color:#8aa1eb }
+html[data-theme="dark"] .workspace-ui .bl-tag.expired { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .bl-seg { border:1px solid var(--dk-border-strong) }
+html[data-theme="dark"] .workspace-ui .bl-seg button { border:0;background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .bl-seg button.on { background:var(--dk-ink-bg);color:#fff }
+html[data-theme="dark"] .workspace-ui .bl-chip { background:var(--dk-surface) }
+html[data-theme="dark"] .workspace-ui .bl-chip:hover { background:#342e1d;border-color:var(--gold) }
+html[data-theme="dark"] .workspace-ui .bl-chip.on { background:var(--gold);border-color:var(--gold);color:#fff }
+html[data-theme="dark"] .workspace-ui .bl-lbl { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .bl-static { background:var(--dk-surface-3) }
+html[data-theme="dark"] .workspace-ui .bl-readout { background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui .bl-readout small { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .bl-items .bl-empty { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .bl-sum .srow.sub { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .bl-sum .srow.big { border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .bl-sum hr { border:0;border-top:1px dashed var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .bl-due { background:#2a1f1f;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .bl-due.clear { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .bl-hint { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .bl-banner { background:#2f2b1e;border:1px solid #887733;color:#f5bd9b }
+/* ---- pages/customers.css ---- */
+/* ---- pages/orderactions.css ---- */
+html[data-theme="dark"] .workspace-ui .bh-ico.bill { --c:#f5bd9b;background:var(--gold);border-color:var(--gold);color:#fff }
+html[data-theme="dark"] .workspace-ui .bh-ico.bill:hover, html[data-theme="dark"] .workspace-ui .bh-ico.bill:focus-visible { background:#b88a1f;border-color:#b88a1f }
+html[data-theme="dark"] .workspace-ui .bh-ico.view.on { background:#1a283b;border-color:#2563eb }
+html[data-theme="dark"] .workspace-ui .bh-ico.more { --c:var(--dk-text-2) }
+/* ---- pages/orders.css ---- */
+html[data-theme="dark"] .workspace-ui .od-stat { --tone:#e2c77d;background:var(--dk-surface);border:0;border-top:3px solid var(--tone) }
+html[data-theme="dark"] .workspace-ui .od-stat.on { background:color-mix(in srgb, var(--tone) 9%, var(--dk-surface)) }
+html[data-theme="dark"] .workspace-ui .od-stat span { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .od-stat.pending { --tone:#f7be5f }
+html[data-theme="dark"] .workspace-ui .od-stat.progress { --tone:#3b82f6 }
+html[data-theme="dark"] .workspace-ui .od-stat.completed { --tone:#91f0b4 }
+html[data-theme="dark"] .workspace-ui .od-stat.overdue { --tone:#e76c6c }
+html[data-theme="dark"] .workspace-ui .od-stat.total { --tone:var(--dk-text) }
+html[data-theme="dark"] .workspace-ui .od-reg-head { border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .od-table th { background:var(--dk-surface-2);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .od-table tbody tr:hover { background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui .od-sub { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .od-tag { background:#473e18;color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .od-tag.red { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .od-menu { background:var(--dk-surface);border:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .od-menu button { border:0;background:none }
+html[data-theme="dark"] .workspace-ui .od-menu button:hover { background:var(--dk-surface-3) }
+html[data-theme="dark"] .workspace-ui .od-menu .danger { color:var(--red);border:0 }
+html[data-theme="dark"] .workspace-ui .od-detail td { background:var(--dk-surface-2) }
+html[data-theme="dark"] .workspace-ui .od-detail h4 { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .od-foot-row { border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .od-empty { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .od-step { border:0;background:none;color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .od-step i { background:var(--dk-surface-4);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .od-step.done i { background:var(--green);color:#fff }
+html[data-theme="dark"] .workspace-ui .od-step.now i { background:var(--gold);color:#fff }
+html[data-theme="dark"] .workspace-ui .od-step.now { color:var(--ink) }
+html[data-theme="dark"] .workspace-ui .od-step-line { background:var(--dk-surface-4) }
+html[data-theme="dark"] .workspace-ui .od-step-line.done { background:var(--green) }
+html[data-theme="dark"] .workspace-ui .od-sec-head { background:var(--dk-surface-2);border-bottom:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .od-total-row { border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .od-balance { background:#2a1f1f;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .od-balance.clear { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .od-items-table th { background:var(--dk-surface-2);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .od-items-table tfoot td { border-bottom:0 }
+html[data-theme="dark"] .workspace-ui .od-bar { background:var(--dk-surface);border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .od-bar .od-bar-msg { color:var(--red) }
+/* ---- pages/quotations.css ---- */
+html[data-theme="dark"] .workspace-ui .qt-range span { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .qt-tab-count { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .qt-pill { background:var(--dk-surface-3);color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .qt-pill.billed { background:#1c3a26;color:#b8f0cd }
+html[data-theme="dark"] .workspace-ui .qt-pill.billed:hover { background:#1a4e2c }
+html[data-theme="dark"] .workspace-ui .qt-pill.expired { background:#351c1c;color:#ed9797 }
+html[data-theme="dark"] .workspace-ui .od-sec-body label, html[data-theme="dark"] .workspace-ui .qt-field { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .od-sec-body textarea { border:1px solid var(--dk-border-strong) }
+html[data-theme="dark"] .workspace-ui .od-sec-body input[readonly] { background:var(--dk-surface-3);color:var(--dk-text) }
+html[data-theme="dark"] .workspace-ui .qt-items-head { color:var(--dk-text-2) }
+html[data-theme="dark"] .workspace-ui .qt-items-wrap { border:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .qt-items-wrap tr.editing td { background:#342e1d }
+html[data-theme="dark"] .workspace-ui .qt-items-empty { color:var(--dk-muted) }
+html[data-theme="dark"] .workspace-ui .qt-sum-total { border-top:1px solid var(--dk-border) }
+html[data-theme="dark"] .workspace-ui .qt-sum-total b { color:#f5bd9b }
+html[data-theme="dark"] .workspace-ui .qt-seg { border:1px solid var(--dk-border-strong) }
+html[data-theme="dark"] .workspace-ui .qt-seg button { border:0 }
+html[data-theme="dark"] .workspace-ui .qt-seg button + button { border-left:1px solid var(--dk-border-strong) }
+html[data-theme="dark"] .workspace-ui .qt-seg button.on { background:var(--dk-ink-bg);color:#fff }
+html[data-theme="dark"] .workspace-ui .qt-link { border:0;background:none;color:#5b8af0 }
+html[data-theme="dark"] .workspace-ui .qt-sel-cust { color:#b8f0cd }
+}

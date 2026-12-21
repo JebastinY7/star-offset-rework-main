@@ -5,8 +5,8 @@
 
 Whose name is on it (this is the shop's copy of the invoice):
   * Header             - the shop itself: its name, address, phone, email and GST number as saved for that shop.
-  * Bill To            - the main shop, Star Offset Printing (COMPANY below).
-(Star Offset's own admin bill is separate: it has Star Offset in the header and the shop under Bill To.)
+  * Bill To            - the main shop, Cinta Print (COMPANY below).
+(Cinta Print's own admin bill is separate: it has Cinta Print in the header and the shop under Bill To.)
 
 An invoice exists once the order's payment is confirmed (wallet / online payments confirm at once, bank
 payments when the admin confirms) and the order is not cancelled.  A shop only ever sees its own orders.
@@ -26,7 +26,7 @@ from .shop_portal_api import IsShopUser
 
 # The main shop - printed on every shop invoice under "Bill To".
 COMPANY = {
-    "name": "Star Offset Printing",
+    "name": "Cinta Print",
     "address": "1/116, Puthanchanthai Jn, Maruthancode Post, K.K District - 629163",
     "phone": "+91 9488634058",
     "email": "staroffsets@gmail.com",

@@ -8,7 +8,7 @@ import "../invoice.css";
 
 const inr = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-// The invoice of one paid order: Billed By = Star Offset Printing (main shop), Bill To = this shop.
+// The invoice of one paid order: Billed By = Cinta Print (main shop), Bill To = this shop.
 export default function Invoice() {
   const { id } = useParams();
   const [state, setState] = useState({ id: "", inv: null, error: "" });

@@ -1,0 +1,25 @@
+/* Shop / Vendor Performance + Work Analysis (pages/ReportAnalysis.jsx). Re-uses .rh-* (reportsHome.css) and .rp-* (reports.css). */
+
+.ra-table { margin-top: 16px; }
+.ra-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid #f3f4f6; }
+.ra-head h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; }
+.ra-head h3 .muted { font-size: 12.5px; font-weight: 500; }
+.ra-search { flex: 0 1 280px; min-width: 200px; }
+.ra-search input { width: 100%; box-sizing: border-box; }
+
+/* sortable column headers */
+.ra-sort { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; }
+.ra-sort:hover { text-decoration: underline; }
+.ra-sort:focus-visible { outline: 2px solid var(--gold, #c49b2c); outline-offset: 2px; border-radius: 3px; }
+.rh-table-wrap table { min-width: 760px; }
+
+/* sales share bar under the work name */
+.ra-bar { height: 5px; margin-top: 6px; max-width: 220px; background: #f3f4f6; border-radius: 999px; overflow: hidden; }
+.ra-bar span { display: block; height: 100%; background: #c49b2c; border-radius: 999px; }
+
+@media (max-width: 600px) { .ra-search { flex: 1 1 100%; } }
+
+/* ---- dark theme (same switch as dark.css) ---- */
+:where(html[data-theme="dark"]) .ra-head { border-bottom-color: var(--dk-border, rgba(255, 255, 255, .1)); }
+:where(html[data-theme="dark"]) .ra-bar { background: var(--dk-border, rgba(255, 255, 255, .1)); }
+:where(html[data-theme="dark"]) .ra-bar span { background: var(--gold, #e2c77d); }

@@ -61,12 +61,13 @@ def _row(o):
         "status": o.status,
         "status_label": o.get_status_display(),
         "invoice_available": invoice_ready(o),  # the shop can view / download the invoice
+        "enquiry_no": o.enquiry.request_no if o.enquiry_id else None,  # set when created from an accepted price enquiry
     }
 
 
 def _filtered(request, base):
     """Apply the search / status / date filters from the query string to `base`."""
-    orders = base
+    orders = base.select_related("enquiry")
     status = request.query_params.get("status", "")
     if status in STATUSES:
         orders = orders.filter(status=status)
@@ -78,7 +79,7 @@ def _filtered(request, base):
 
     q = (request.query_params.get("q") or "").strip()[:60]
     if q:
-        match = Q(items__service_name__icontains=q) | Q(instructions__icontains=q)
+        match = Q(items__service_name__icontains=q) | Q(instructions__icontains=q) | Q(enquiry__request_no__icontains=q)
         digits = re.sub(r"\D", "", q) if re.fullmatch(r"(?i)(ord-?)?\d+", q) else ""
         if digits:
             match |= Q(id=int(digits))
@@ -122,6 +123,7 @@ def shop_orders_list(request):
         awaiting_payment=Count("id", filter=Q(status="awaiting_payment")),
         payment_confirmed=Count("id", filter=Q(status="payment_confirmed")),
         in_production=Count("id", filter=Q(status="in_production")),
+        ready=Count("id", filter=Q(status="ready")),
         completed=Count("id", filter=Q(status="completed")),
     )
     return _list_response(request, mine, counts)
@@ -166,7 +168,7 @@ def shop_order_history_export(request):
 @api_view(["GET"])
 @permission_classes([IsShopUser])
 def shop_order_detail(request, pk):
-    order = ShopOrder.objects.filter(shop=request.user.shop_profile, pk=pk).first()
+    order = ShopOrder.objects.select_related("enquiry").filter(shop=request.user.shop_profile, pk=pk).first()
     if order is None:
         return Response({"error": "Order not found."}, status=404)
     items = [

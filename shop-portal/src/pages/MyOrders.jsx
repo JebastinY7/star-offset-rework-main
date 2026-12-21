@@ -72,7 +72,7 @@ export default function MyOrders() {
       <div className="page-head">
         <div>
           <h1>My Orders</h1>
-          <p className="muted">View and track your printing orders with Star Offset Printing.</p>
+          <p className="muted">View and track your printing orders with Cinta Print.</p>
         </div>
         <Link to="/orders/new" className="btn-link primary cart-btn"><Icon name="plus" size={16} /> Place New Order</Link>
       </div>
@@ -128,7 +128,7 @@ export default function MyOrders() {
                   <tr key={o.id}>
                     <td>{(data.page - 1) * data.page_size + i + 1}</td>
                     <td><Link to={`/orders/${o.id}`} className="dt-link">{o.order_no}</Link></td>
-                    <td><span className="dt-clip" title={o.items_text}>{o.items_text || "Printing items"}</span></td>
+                    <td><span className="dt-clip" title={o.items_text}>{o.items_text || "Printing items"}</span>{o.enquiry_no && <span style={{marginLeft:6,padding:"1px 7px",borderRadius:10,fontSize:11,fontWeight:600,background:"#eef2ff",color:"#4338ca"}} title="Created from an accepted price enquiry">Enquiry {o.enquiry_no}</span>}</td>
                     <td>{Number(o.qty || 0).toLocaleString("en-IN")} pcs</td>
                     <td>{niceDate(o.date)}</td>
                     <td className="num">{money(o.amount)}</td>

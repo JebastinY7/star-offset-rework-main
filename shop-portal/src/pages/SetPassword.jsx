@@ -44,7 +44,7 @@ export default function SetPassword() {
   if (info === null) {
     return (
       <AuthShell title="Link not valid" subtitle="This password setup link has expired or was already used.">
-        <p className="muted">Please ask the Star Offset admin to send you a new link.</p>
+        <p className="muted">Please ask the Cinta Print admin to send you a new link.</p>
         <Link className="btn-link" to="/login">Go to sign in</Link>
       </AuthShell>
     );

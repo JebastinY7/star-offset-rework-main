@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import { useAuth } from "../AuthContext";
 import Icon from "../components/Icon";
@@ -32,6 +32,26 @@ const KPIS = [
   ["completed", "Completed", "check", "completed"],
 ];
 
+// Filters can come in through the URL (the dashboard cards link here), e.g.
+//   /shop-orders?status=ready   ?open=1&assign=none   ?delayed=1   ?date_from=..&date_to=..&hide_cancelled=1
+const NO_EXTRA = { assign: "", open: false, delayed: false, hideCancelled: false };
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+function readFilters(sp) {
+  const status = sp.get("status") || "";
+  const assign = sp.get("assign") || "";
+  return {
+    q: (sp.get("q") || "").slice(0, 100),
+    status: STATUSES.some(([k]) => k === status) ? status : "",
+    from: isDay(sp.get("date_from")) ? sp.get("date_from") : "",
+    to: isDay(sp.get("date_to")) ? sp.get("date_to") : "",
+    extra: {
+      assign: ["none", "open", "done"].includes(assign) ? assign : "",
+      open: sp.get("open") === "1", delayed: sp.get("delayed") === "1", hideCancelled: sp.get("hide_cancelled") === "1",
+    },
+  };
+}
+const ASSIGN_TEXT = { none: "No vendor assigned yet", open: "Some items still unassigned", done: "Fully assigned to vendors" };
+
 const money = (v) => Number(v) > 0 ? `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : "Price to confirm";
 const date = (v) => v ? new Date(`${v.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 const initials = (name) => (name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -50,10 +70,15 @@ export default function ShopOrders() {
   const [counts, setCounts] = useState({});
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [searchParams] = useSearchParams();
+  const search = searchParams.toString();
+  const [initial] = useState(() => readFilters(searchParams));
+  const [q, setQ] = useState(initial.q);
+  const [status, setStatus] = useState(initial.status);
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  const [extra, setExtra] = useState(initial.extra); // filters that have no control on this page (open / delayed / assigned ...)
+  const appliedSearch = useRef(search);
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -65,11 +90,19 @@ export default function ShopOrders() {
 
   const loadList = useCallback(() => {
     setLoading(true);
-    api.get("/admin/shop-orders/", { params: { q, status, date_from: from, date_to: to, page } })
+    api.get("/admin/shop-orders/", { params: { q, status, date_from: from, date_to: to, page, assign: extra.assign, open: extra.open ? 1 : "", delayed: extra.delayed ? 1 : "", hide_cancelled: extra.hideCancelled ? 1 : "" } })
       .then((r) => { setRows(r.data.results || []); setCounts(r.data.counts || {}); setTotal(r.data.total_count || 0); setError(""); })
       .catch((e) => setError(errorText(e)))
       .finally(() => setLoading(false));
-  }, [q, status, from, to, page]);
+  }, [q, status, from, to, page, extra]);
+
+  // a new link with filters (e.g. another dashboard card) while this page is already open
+  useEffect(() => {
+    if (!search || search === appliedSearch.current) return;
+    appliedSearch.current = search;
+    const f = readFilters(new URLSearchParams(search));
+    setQ(f.q); setStatus(f.status); setFrom(f.from); setTo(f.to); setExtra(f.extra); setPage(1);
+  }, [search]);
 
   const loadDetail = useCallback(() => {
     if (!orderId) { setDetail(null); return; }
@@ -117,7 +150,7 @@ export default function ShopOrders() {
         <div className="sho-head">
           <div className="sho-head-main">
             <div className="sho-head-line"><h1>{order.order_no}</h1><Badge status={order.status} label={order.status_label} /></div>
-            <p className="muted">Placed by <b>{order.shop_name}</b> on {date(order.date)}</p>
+            <p className="muted">Placed by <b>{order.shop_name}</b> on {date(order.date)}{order.enquiry_no && <> · From price enquiry <Link to="/price-enquiries">{order.enquiry_no}</Link></>}</p>
           </div>
           <div className="sho-head-total"><span>Order total</span><b>{money(order.final_amount ?? order.amount)}</b></div>
         </div>
@@ -168,7 +201,7 @@ export default function ShopOrders() {
             <section className="card sho-panel sho-instructions">
               <h2>Additional Instructions</h2>
               <p className={order.instructions ? "" : "muted"}>{order.instructions || "No additional instructions."}</p>
-              <p className="sho-small"><Icon name="info" size={14} /> Artwork is emailed to Star Offset when the order is placed, and a private copy is kept so it can be downloaded here or e-mailed to a vendor. Orders placed before this was added only have their files in the e-mail.</p>
+              <p className="sho-small"><Icon name="info" size={14} /> Artwork is emailed to Cinta Print when the order is placed, and a private copy is kept so it can be downloaded here or e-mailed to a vendor. Orders placed before this was added only have their files in the e-mail.</p>
             </section>
           </div>
 
@@ -238,9 +271,16 @@ export default function ShopOrders() {
   }
 
   /* ------------------------------------------------------------------ list page */
-  const filtered = Boolean(q || status || from || to);
+  const focus = [
+    ASSIGN_TEXT[extra.assign],
+    extra.open && "Open orders only (not completed or cancelled)",
+    extra.delayed && "Past delivery date",
+    extra.hideCancelled && "Cancelled orders hidden",
+  ].filter(Boolean);
+  const filtered = Boolean(q || status || from || to || focus.length);
+  const resetAll = () => { setQ(""); setStatus(""); setFrom(""); setTo(""); setExtra(NO_EXTRA); setPage(1); if (search) navigate("/shop-orders", { replace: true }); };
   const pages = Math.max(1, Math.ceil(total / 10));
-  const pickStatus = (key) => { setStatus(status === key ? "" : key); setPage(1); };
+  const pickStatus = (key) => { setStatus(status === key ? "" : key); setExtra(NO_EXTRA); setPage(1); };
 
   return <div className="sho-page">
     <div className="sho-head">
@@ -252,7 +292,7 @@ export default function ShopOrders() {
       {KPIS.map(([key, label, icon, tone]) => {
         const value = key === "" ? counts.total : counts[key];
         const active = key === "" ? !status : status === key;
-        return <button type="button" key={label} className={`sho-stat ${tone}${active ? " active" : ""}`} onClick={() => key === "" ? (setStatus(""), setPage(1)) : pickStatus(key)} aria-pressed={active}>
+        return <button type="button" key={label} className={`sho-stat ${tone}${active ? " active" : ""}`} onClick={() => key === "" ? (setStatus(""), setExtra(NO_EXTRA), setPage(1)) : pickStatus(key)} aria-pressed={active}>
           <span className="sho-stat-ico"><Icon name={icon} size={17} /></span>
           <span className="sho-stat-text"><small>{label}</small><b>{value ?? "—"}</b></span>
         </button>;
@@ -263,8 +303,14 @@ export default function ShopOrders() {
       <div className="sho-search"><Icon name="search" size={18} /><input value={q} placeholder="Search order number, shop, phone or item…" onChange={(e) => { setQ(e.target.value); setPage(1); }} /></div>
       <label className="sho-date">From<input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
       <label className="sho-date">To<input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} /></label>
-      <button type="button" className="sho-reset" disabled={!filtered} onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setPage(1); }}>Reset</button>
+      <button type="button" className="sho-reset" disabled={!filtered} onClick={resetAll}>Reset</button>
     </section>
+
+    {focus.length > 0 && <div className="sho-focus">
+      <span>Showing:</span>
+      {focus.map((t) => <b key={t} className="sho-chip">{t}</b>)}
+      <button type="button" onClick={resetAll}>Show all orders</button>
+    </div>}
 
     {error && <div className="sho-alert error">{error}</div>}
 
@@ -279,7 +325,7 @@ export default function ShopOrders() {
           <tbody>
             {loading && rows.length === 0 && [0, 1, 2, 3].map((n) => <tr key={`sk${n}`} className="sho-skel"><td colSpan={6}><span /></td></tr>)}
             {rows.map((o) => <tr key={o.id} className="sho-row" onClick={() => navigate(`/shop-orders/${o.id}`)}>
-              <td><b className="sho-ono">{o.order_no}</b><small>{date(o.date)}</small></td>
+              <td><b className="sho-ono">{o.order_no}</b><small>{date(o.date)}</small>{o.enquiry_no && <small>Enquiry {o.enquiry_no}</small>}</td>
               <td><div className="sho-shop-cell"><span className="sho-avatar">{initials(o.shop_name)}</span><div><b>{o.shop_name}</b><small>{o.phone || o.username}</small></div></div></td>
               <td><b>{o.items} item{Number(o.items) !== 1 ? "s" : ""}</b><small className="sho-clip">{o.items_text || "Printing items"}</small></td>
               <td className="num"><b>{money(o.amount)}</b></td>

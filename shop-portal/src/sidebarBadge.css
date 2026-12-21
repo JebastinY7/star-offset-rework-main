@@ -1,0 +1,4 @@
+/* Unread count next to "Messages" in the sidebar */
+.sb-badge { margin-left:auto; flex-shrink:0; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:#25d366; color:#fff; font-size:12px; font-weight:700; line-height:20px; text-align:center; }
+.shell.collapsed .sb-link { position:relative; }
+.shell.collapsed .sb-badge { position:absolute; top:4px; right:8px; min-width:16px; height:16px; padding:0 4px; font-size:10px; line-height:16px; }

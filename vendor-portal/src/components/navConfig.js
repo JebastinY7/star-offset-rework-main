@@ -11,3 +11,8 @@ export const NAV = [
   { to: "/price-requests", label: "Price Requests", icon: "quote", badge: "quotes", built: true },
   { to: "/history", label: "History", icon: "history" },
 ];
+export function pageTitle(pathname) {
+  const item = NAV.find((item) => item.to === pathname);
+
+  return item?.label || "Vendor Portal";
+}

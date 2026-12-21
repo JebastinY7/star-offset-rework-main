@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import api, { errorText } from "../api";
 import AuthShell from "../components/AuthShell";
 
-// Forgot User ID: the vendor enters the e-mail registered with Star Offset and the User ID is e-mailed to it.
+// Forgot User ID: the vendor enters the e-mail registered with Cinta Print and the User ID is e-mailed to it.
 // The server answers the same way whether or not the e-mail exists, so nobody can probe for accounts.
 export default function ForgotUserId() {
   const [email, setEmail] = useState("");
@@ -20,7 +20,7 @@ export default function ForgotUserId() {
   };
 
   return (
-    <AuthShell title="Forgot User ID" subtitle="Enter the email address registered with Star Offset and we will send your User ID to it.">
+    <AuthShell title="Forgot User ID" subtitle="Enter the email address registered with Cinta Print and we will send your User ID to it.">
       {error && <div className="alert error" role="alert">{error}</div>}
       {sent ? (
         <>

@@ -7,15 +7,15 @@ const MAX = 1500;
 const MIN = 10; // same limits as the server
 const digits = (v) => (v || "").replace(/\D/g, "");
 
-// Pre-filled answers. Payments are NOT made inside this portal - Star Offset pays the vendor by mobile transfer or cash.
+// Pre-filled answers. Payments are NOT made inside this portal - Cinta Print pays the vendor by mobile transfer or cash.
 const FAQ = [
   {
     group: "Orders",
     ico: "box",
     items: [
-      ["Where do I see the work given to me?", "Open Assigned Work. Every job Star Offset gives you appears there with its order no., work type, quantity and due date. Click View to see the full details and artwork files."],
-      ["How do I accept a job and start it?", "Open the job with View, accept it, then move it to In Progress when you begin printing. Keep the status updated so Star Offset always knows where the job stands."],
-      ["What should I do when the job is finished?", "Mark it Ready for Pickup from the job page. Star Offset will collect it (or arrange delivery) and then close it as Completed."],
+      ["Where do I see the work given to me?", "Open Assigned Work. Every job Cinta Print gives you appears there with its order no., work type, quantity and due date. Click View to see the full details and artwork files."],
+      ["How do I accept a job and start it?", "Open the job with View, accept it, then move it to In Progress when you begin printing. Keep the status updated so Cinta Print always knows where the job stands."],
+      ["What should I do when the job is finished?", "Mark it Ready for Pickup from the job page. Cinta Print will collect it (or arrange delivery) and then close it as Completed."],
       ["A job is showing Overdue. What now?", "Overdue means the due date has passed and the job is not finished yet. Please call or WhatsApp us so we can agree on a new date, and update the job status once it is done."],
       ["I cannot open or download the artwork file.", "Use the Related job option in the form on this page, choose Artwork or files as the topic and tell us which order no. is affected. We will resend the file."],
     ],
@@ -24,11 +24,11 @@ const FAQ = [
     group: "Payments",
     ico: "wallet",
     items: [
-      ["Is there online payment in this portal?", "No. The portal does not process payments. Star Offset pays you directly to your registered mobile number or in cash."],
-      ["When and how will I be paid?", "Once a job is Completed, Star Offset pays the agreed price by mobile transfer or cash. For the exact payment timing of a particular order, call us or send a message with that order no."],
-      ["Where can I see the price of a job?", "The price is shown on the job details page. For new work, the Price Requests page lets you send your price for the whole job, and Star Offset replies by accepting or declining it."],
+      ["Is there online payment in this portal?", "No. The portal does not process payments. Cinta Print pays you directly to your registered mobile number or in cash."],
+      ["When and how will I be paid?", "Once a job is Completed, Cinta Print pays the agreed price by mobile transfer or cash. For the exact payment timing of a particular order, call us or send a message with that order no."],
+      ["Where can I see the price of a job?", "The price is shown on the job details page. For new work, the Price Requests page lets you send your price for the whole job, and Cinta Print replies by accepting or declining it."],
       ["I have not received my payment yet.", "Choose Price request or payment as the topic, select the order in Related job and send the message, or call us directly. Please mention the date the job was completed."],
-      ["I want to change the price I quoted.", "You can send a new price from Price Requests while the request is still open. After Star Offset has accepted it, call us to discuss any change."],
+      ["I want to change the price I quoted.", "You can send a new price from Price Requests while the request is still open. After Cinta Print has accepted it, call us to discuss any change."],
     ],
   },
 ];
@@ -95,9 +95,8 @@ export default function Support() {
             ))}
           </div>
         )}
-        {c && (c.address || c.hours) && (
+        {c && c.hours && (
           <dl className="sp-info">
-            {c.address && <div><dt><Icon name="pin" size={18} /> Address</dt><dd>{c.address}</dd></div>}
             {c.hours && <div><dt><Icon name="clock" size={18} /> Working hours</dt><dd>{c.hours}</dd></div>}
           </dl>
         )}

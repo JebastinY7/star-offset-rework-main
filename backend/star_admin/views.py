@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import random
 import time
@@ -17,7 +18,7 @@ from .models import PasswordResetOTP
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
-from .models import Customer, Bill, BillItem, OffersHistory, Setting, MembershipTransaction, LoginAttempt, PointTransaction, Order, StaffActivity, Quotation, QuotationItem, WhatsappMessage
+from .models import Customer, Bill, BillItem, OffersHistory, Setting, MembershipTransaction, LoginAttempt, PointTransaction, Order, StaffActivity, Quotation, QuotationItem, WhatsappMessage, ShopWhatsappMessage, Shop
 from django.utils import timezone
 from .utils import send_order_complete_message, send_whatsapp_template, send_whatsapp_text, download_whatsapp_media, format_phone
 from datetime import timedelta, datetime, date
@@ -1965,7 +1966,7 @@ def download_report(request):
     center = Alignment(horizontal="center")
 
     ws.merge_cells("A1:H1")
-    ws["A1"] = "STAR OFFSET PRINTING"
+    ws["A1"] = "Cinta Print"
     ws["A1"].font = Font(size=14, bold=True)
     ws["A1"].alignment = center
 
@@ -2117,7 +2118,7 @@ def download_report_pdf(request):
     elements = []
 
     title = Paragraph(
-        "<b>STAR OFFSET PRINTING REPORT</b>",
+        "<b>Cinta Print REPORT</b>",
         styles['Title']
     )
 
@@ -3286,173 +3287,203 @@ def get_order_price(request):
     })
 
 
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp Cloud API webhook  (Meta -> POST /webhook/)
+#
+# GET  = Meta's one-time "verify" handshake (needs WHATSAPP_VERIFY_TOKEN in the environment).
+# POST = every customer message and every delivery status (sent / delivered / read / failed).
+#
+# Customer messages go to the Shop Portal inbox (ShopWhatsappMessage) when a shop with the Messages
+# module owns the conversation, otherwise to the Cinta Print admin inbox (WhatsappMessage).
+# Meta may send several messages / statuses in ONE request, so everything is looped, and one bad
+# message never stops the rest. The view always answers 200 once the body is parsed so Meta does not
+# keep re-sending; messages are saved with get_or_create so a re-send can never duplicate a row.
+# ---------------------------------------------------------------------------
+from .wa_content import describe_message
+
+_WA_STATUS_RANK = {"sent": 1, "delivered": 2, "read": 3}
+_WA_MEDIA_TYPES = ("image", "document", "video", "audio", "sticker")
+
+
+def _wa_digits(value):
+    return "".join(ch for ch in str(value or "") if ch.isdigit())
+
+
+def _wa_message_content(msg):
+    """(body_text, media_id, media_filename) for one incoming WhatsApp message object."""
+    msg_type = msg.get("type", "text")
+    if msg_type in _WA_MEDIA_TYPES:
+        media = msg.get(msg_type) or {}
+        return media.get("caption", ""), media.get("id"), media.get("filename", "")
+    if msg_type == "button":
+        return (msg.get("button") or {}).get("text", ""), None, ""
+    if msg_type == "interactive":
+        inter = msg.get("interactive") or {}
+        reply = inter.get("button_reply") or inter.get("list_reply") or {}
+        return reply.get("title") or describe_message(msg), None, ""
+    if msg_type == "location":
+        loc = msg.get("location") or {}
+        label = loc.get("name") or loc.get("address") or ""
+        maps = f"https://maps.google.com/?q={loc.get('latitude')},{loc.get('longitude')}"
+        return (f"{label}\n{maps}" if label else maps), None, ""
+    if msg_type == "reaction":
+        return (msg.get("reaction") or {}).get("emoji") or describe_message(msg), None, ""
+    if msg_type == "text":
+        return (msg.get("text") or {}).get("body", ""), None, ""
+    return describe_message(msg), None, ""  # contacts, order, unsupported ...
+
+
+def _wa_shop_for(customer_phone, webhook_phone_id):
+    """The Shop Portal account that owns this conversation, or None (-> admin inbox).
+
+    One shop with Messages enabled owns every conversation. With several, a customer stays with the shop
+    they already talk to, else the shop that has them in its customer list."""
+    from .models import ShopWorkspaceRecord
+    from .utils import PHONE_NUMBER_ID as CONFIGURED_ID
+
+    # a message sent to some other WhatsApp number is not ours to route
+    if webhook_phone_id and CONFIGURED_ID and str(webhook_phone_id) != str(CONFIGURED_ID):
+        return None
+    shops = list(Shop.objects.filter(module_messages=True, portal_access=True, user__is_active=True).order_by("id"))
+    if len(shops) <= 1:
+        return shops[0] if shops else None
+    tail = _wa_digits(customer_phone)[-10:]
+    prev = ShopWhatsappMessage.objects.filter(shop__in=shops, phone__endswith=tail).order_by("-id").first()
+    if prev:
+        return prev.shop
+    for shop in shops:
+        for row in ShopWorkspaceRecord.objects.filter(shop=shop, record_type="customer").only("data"):
+            if _wa_digits((row.data or {}).get("phone"))[-10:] == tail:
+                return shop
+    return None
+
+
+def _wa_shop_customer_name(shop, customer_phone, profile_name):
+    from .models import ShopWorkspaceRecord
+    tail = _wa_digits(customer_phone)[-10:]
+    for row in ShopWorkspaceRecord.objects.filter(shop=shop, record_type="customer").only("data"):
+        data = row.data or {}
+        if _wa_digits(data.get("phone"))[-10:] == tail and data.get("name"):
+            return str(data["name"])[:150]
+    return (profile_name or "")[:150]
+
+
+def _wa_save_media(obj, media_bytes, media_filename, media_mime_type, wa_message_id):
+    if not media_bytes or obj.media:
+        return
+    ext = (media_filename.rsplit(".", 1)[-1] if "." in media_filename
+           else (mimetypes.guess_extension(media_mime_type or "") or "").lstrip("."))
+    obj.media.save(media_filename or f"{wa_message_id}.{ext or 'bin'}", ContentFile(media_bytes), save=True)
+
+
+def _wa_handle_status(status):
+    msg_id, new = status.get("id"), status.get("status")
+    if not msg_id or not new:
+        return
+    row = ShopWhatsappMessage.objects.filter(wa_message_id=msg_id).first()
+    if row:
+        # a late "sent" must not overwrite "read"; "failed" always wins
+        if new == "failed" or _WA_STATUS_RANK.get(new, 0) > _WA_STATUS_RANK.get(row.status, 0):
+            row.status = new
+            row.save(update_fields=["status"])
+    if new == "failed":
+        for err in status.get("errors", []):
+            logger.warning("[WA FAILED] to=%s code=%s title=%s details=%s", status.get("recipient_id"),
+                           err.get("code"), err.get("title"), (err.get("error_data") or {}).get("details"))
+
+
+def _wa_handle_message(msg, value):
+    customer_phone = msg.get("from")
+    wa_message_id = msg.get("id")
+    if not (customer_phone and wa_message_id):
+        return
+    msg_type = msg.get("type", "text")
+    body_text, media_id, media_filename = _wa_message_content(msg)
+
+    media_bytes, media_mime_type = None, ""
+    if media_id:
+        media_bytes, media_mime_type = download_whatsapp_media(media_id)
+        if not media_bytes:
+            logger.warning("Could not download WhatsApp media %s; saving the message without the file", media_id)
+
+    profile_name = ""
+    for contact in value.get("contacts") or []:
+        if _wa_digits(contact.get("wa_id")) == _wa_digits(customer_phone):
+            profile_name = (contact.get("profile") or {}).get("name", "")
+
+    shop = _wa_shop_for(customer_phone, str((value.get("metadata") or {}).get("phone_number_id") or ""))
+    if shop:
+        row, _ = ShopWhatsappMessage.objects.get_or_create(
+            wa_message_id=wa_message_id,
+            defaults={
+                "shop": shop, "direction": "in", "phone": customer_phone,
+                "customer_name": _wa_shop_customer_name(shop, customer_phone, profile_name),
+                "message_type": msg_type, "body": body_text, "media_mime_type": media_mime_type or "",
+                "media_filename": media_filename, "raw_payload": msg, "status": "received",
+            },
+        )
+        _wa_save_media(row, media_bytes, media_filename, media_mime_type, wa_message_id)
+        return
+
+    # ---- Cinta Print admin inbox (no shop owns this conversation)
+    matching_customer = Customer.objects.filter(phone__endswith=customer_phone[-10:]).first()
+    wa_msg, created = WhatsappMessage.objects.get_or_create(
+        wa_message_id=wa_message_id,
+        defaults={
+            "direction": "in", "phone": customer_phone, "customer": matching_customer,
+            "message_type": msg_type, "body": body_text, "media_mime_type": media_mime_type or "",
+            "media_filename": media_filename, "raw_payload": msg,
+        },
+    )
+    if not created:
+        changed = []
+        if not wa_msg.media_mime_type and media_mime_type:
+            wa_msg.media_mime_type = media_mime_type
+            changed.append("media_mime_type")
+        if not wa_msg.media_filename and media_filename:
+            wa_msg.media_filename = media_filename
+            changed.append("media_filename")
+        if changed:
+            wa_msg.save(update_fields=changed)
+    _wa_save_media(wa_msg, media_bytes, media_filename, media_mime_type, wa_message_id)
+
+
 @csrf_exempt
 def whatsapp_webhook(request):
-
-    VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN")
-
     if request.method == "GET":
+        verify_token = os.getenv("WHATSAPP_VERIFY_TOKEN")
         mode = request.GET.get("hub.mode")
         token = request.GET.get("hub.verify_token")
-        challenge = request.GET.get("hub.challenge")
-
-        if mode == "subscribe" and token == VERIFY_TOKEN:
+        challenge = request.GET.get("hub.challenge", "")
+        if verify_token and mode == "subscribe" and token == verify_token:
             return HttpResponse(challenge)
-
         return HttpResponse("Verification failed", status=403)
 
-    elif request.method == "POST":
-        data = json.loads(request.body)
-        print("WEBHOOK DATA:", data)
+    if request.method != "POST":
+        return HttpResponse(status=405)
 
-        try:
-            entry = data["entry"][0]["changes"][0]["value"]
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
 
-            # Delivery status updates (sent / delivered / read / failed)
-            if "statuses" in entry:
-                status = entry["statuses"][0]
-                msg_id = status.get("id")
-                msg_status = status.get("status")
-                recipient = status.get("recipient_id")
-
-                print(f"[STATUS] {recipient} -> {msg_status} (id: {msg_id})")
-
-                if msg_status == "failed":
-                    errors = status.get("errors", [])
-                    for err in errors:
-                        print(f"[FAILED] code={err.get('code')} title={err.get('title')} "
-                              f"message={err.get('message')} details={err.get('error_data', {}).get('details')}")
-
-            # Incoming replies from customers
-            if "messages" in entry:
-                msg = entry["messages"][0]
-                customer_phone = msg.get("from")
-                wa_message_id = msg.get("id")
-                msg_type = msg.get("type", "text")
-
-                body_text = ""
-                media_bytes = None
-                media_mime_type = ""
-                media_filename = ""
-
-                if msg_type == "button":
-                    body_text = msg["button"]["text"]
-                    print(f"[BUTTON REPLY] from {customer_phone}: {body_text}")
-
-                    if body_text == "Confirm Pickup":
-                        print(f"-> Customer {customer_phone} confirmed they're picking up the order")
-                        # optional: update Order status/flag here, e.g. order.pickup_confirmed = True
-                    elif body_text == "Got it, thanks!":
-                        print(f"-> Customer {customer_phone} acknowledged only")
-
-                elif msg_type in ("image", "document", "video", "audio", "sticker"):
-                    media_obj = msg.get(msg_type, {})
-                    media_id = media_obj.get("id")
-                    body_text = media_obj.get("caption", "")
-                    media_filename = media_obj.get("filename", "")
-
-                    print(f"[MEDIA] {msg_type} from {customer_phone} (media_id={media_id})")
-
-                    if media_id:
-                        media_bytes, media_mime_type = download_whatsapp_media(media_id)
-                        if not media_bytes:
-                            print(f"-> Could not download media {media_id}; message will be saved without the file")
-
-                else:
-                    body_text = msg.get("text", {}).get("body", "")
-                    print(f"[INCOMING] from {customer_phone}: {body_text}")
-
-                # Persist the message so it shows up in the admin panel,
-                # instead of only being printed to the server log.
-                if wa_message_id and customer_phone:
-                    matching_customer = Customer.objects.filter(
-                        phone__endswith=customer_phone[-10:]
-                    ).first()
-
-                    # wa_msg, created = WhatsappMessage.objects.get_or_create(
-                    #     wa_message_id=wa_message_id,
-                    #     defaults={
-                    #         "direction": "in",
-                    #         "phone": customer_phone,
-                    #         "customer": matching_customer,
-                    #         "message_type": msg_type,
-                    #         "body": body_text,
-                    #         "media_mime_type": media_mime_type,
-                    #         "media_filename": media_filename,
-                    #         "raw_payload": msg,
-                    #     },
-                    # )
-
-                    # if created and media_bytes:
-                    #     ext = media_filename.rsplit(".", 1)[-1] if "." in media_filename else (
-                    #         mimetypes.guess_extension(media_mime_type or "") or ""
-                    #     ).lstrip(".")
-                    #     safe_name = media_filename or f"{wa_message_id}.{ext or 'bin'}"
-                    #     wa_msg.media.save(safe_name, ContentFile(media_bytes), save=True)
-
-                    wa_msg, created = WhatsappMessage.objects.get_or_create(
-                        wa_message_id=wa_message_id,
-                        defaults={
-                            "direction": "in",
-                            "phone": customer_phone,
-                            "customer": matching_customer,
-                            "message_type": msg_type,
-                            "body": body_text,
-                            "media_mime_type": media_mime_type,
-                            "media_filename": media_filename,
-                            "raw_payload": msg,
-                        },
-                    )
-
-                    # Update media information even if the WhatsApp webhook
-                    # is received again for the same message.
-                    if not created:
-                        changed = False
-
-                        if not wa_msg.media_mime_type and media_mime_type:
-                            wa_msg.media_mime_type = media_mime_type
-                            changed = True
-
-                        if not wa_msg.media_filename and media_filename:
-                            wa_msg.media_filename = media_filename
-                            changed = True
-
-                        if changed:
-                            wa_msg.save(
-                                update_fields=[
-                                    "media_mime_type",
-                                    "media_filename",
-                                ]
-                            )
-
-                    # Save WhatsApp image/PDF/video/audio when downloaded.
-                    # Do this even if the database message already existed.
-                    if media_bytes and not wa_msg.media:
-                        ext = (
-                            media_filename.rsplit(".", 1)[-1]
-                            if "." in media_filename
-                            else (
-                                mimetypes.guess_extension(media_mime_type or "") or ""
-                            ).lstrip(".")
-                        )
-
-                        safe_name = media_filename or f"{wa_message_id}.{ext or 'bin'}"
-
-                        wa_msg.media.save(
-                            safe_name,
-                            ContentFile(media_bytes),
-                            save=True,
-                        )
-
-                        print(
-                            f"[MEDIA SAVED] {msg_type}: "
-                            f"{wa_msg.media.name}"
-                        )
-
-        except (KeyError, IndexError) as e:
-            print("Parse error:", e)
-
-        return JsonResponse({"status": "received"})
+    for entry in data.get("entry") or []:
+        for change in entry.get("changes") or []:
+            value = change.get("value") or {}
+            for status in value.get("statuses") or []:
+                try:
+                    _wa_handle_status(status)
+                except Exception:  # noqa: BLE001
+                    logger.exception("WhatsApp status update failed")
+            for msg in value.get("messages") or []:
+                try:
+                    _wa_handle_message(msg, value)
+                except Exception:  # noqa: BLE001
+                    logger.exception("WhatsApp incoming message failed: %s", msg.get("id"))
+    return JsonResponse({"status": "received"})
 
 
 def whatsapp_messages_page(request):

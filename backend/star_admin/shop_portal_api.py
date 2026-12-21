@@ -39,8 +39,8 @@ from .models import LoginAttempt, Shop, ShopLogo, ShopQuotationRequest
 logger = logging.getLogger(__name__)
 
 INVALID = "Incorrect username or password."
-INACTIVE = "Your account is inactive. Please contact Star Offset."
-NO_PORTAL = "Portal access is disabled for your account. Please contact Star Offset."
+INACTIVE = "Your account is inactive. Please contact Cinta Print."
+NO_PORTAL = "Portal access is disabled for your account. Please contact Cinta Print."
 _DUMMY_HASH = make_password("not-a-real-password")  # keeps timing similar for unknown users
 
 
@@ -83,6 +83,17 @@ def shop_payload(shop):
         "id": shop.id,
         "name": shop.name,
         "must_change_password": shop.must_change_password,
+        "dashboard_style": shop.dashboard_style,
+        "permissions": {
+            "customers": shop.module_customers,
+            "billing": shop.module_billing,
+            "manual_orders": shop.module_manual_orders,
+            "manual_quotations": shop.module_manual_quotations,
+            "membership": shop.module_membership,
+            "offers": shop.module_offers,
+            "reports": shop.module_reports,
+            "messages": shop.module_messages,
+        },
         "logo_url": logo_url(shop),
         "owner_name": shop.owner_name,
         "phone": shop.phone,

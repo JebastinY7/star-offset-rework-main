@@ -158,6 +158,12 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# WhatsApp Cloud API (Meta) - used by the one shop that has the Messages module.
+# The token is stored ENCRYPTED. Create it with:  python manage.py encrypt_whatsapp_token
+# and paste the printed text below. (WHATSAPP_TOKEN / PHONE_NUMBER_ID env vars override these.)
+WHATSAPP_PHONE_NUMBER_ID = "1113949085131346"   # e.g. "123456789012345" (from Meta > WhatsApp > API Setup)
+WHATSAPP_TOKEN_ENC = "gAAAAABrG6J5FXwSEEFE5BzWJev9QRsTUBIxW9zAr-g4awSJ82liaVTl-cmPMG79ywcXdAcW_EdmgjX7YIJvePbXvyu0tPY17wAGBVRwrcToFXmso3tlLkDWyJY3QkkNapwADrXsikQ-z_-us3eWmSGpmjKmoOHcHDv31HDUUOkRFkRv0Uus9O2ZQXzCkNcZAEVxPeXvrpZV_jr8PFZUJtqa6HK7TIw4nEFJhlZvR9rlmllDIWmUMMDqwyzDIv73aSVZ0a2LY3129mBOyGWZxvQrdESKFQ5lrThVAAnJ1g2Fq8IGs2Y7BzCN9g8MrCVAUUBTTmWz-qMZBwbIYh_WGCnJL-ylzXKctg=="         # e.g. "gAAAAAB..."
+
 # Stores downloaded WhatsApp images/PDFs (WhatsApp's own media URLs expire
 # after a few minutes, so we pull the file down once and keep our own copy)
 MEDIA_URL = '/media/'
@@ -189,6 +195,10 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
+# Sender identity for shop order notifications (must be a configured Workspace alias).
+ORDER_FROM_EMAIL = os.getenv("ORDER_FROM_EMAIL") or DEFAULT_FROM_EMAIL
+# Where new shop price enquiries are also emailed (set ENQUIRY_EMAIL in .env to change).
+ENQUIRY_EMAIL = os.getenv("ENQUIRY_EMAIL", "orders@cintaprint.in").strip() or "orders@cintaprint.in"
 
 
 # Web Push (browser closed) + email fallback  -  see star_admin/push.py

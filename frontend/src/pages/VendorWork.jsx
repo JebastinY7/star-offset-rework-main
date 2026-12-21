@@ -16,7 +16,7 @@ import "./vendorQuotes.css"; // price requests / quotes (loaded after vendorWork
 // gets a price request (status "enquiry") and answers with ONE total price in the Vendor Portal > Price Requests (status "quoted").
 // The "Price quotes" card of the order then shows every answer: "Assign" accepts that quote (the job goes to that vendor at the
 // quoted price, the artwork is e-mailed, the other requests for the same items are closed) and "Not suitable" turns it down.
-// NEGOTIATION: on a received quote, "Counter offer" lets Star Offset propose its own price (status "countered"). The vendor accepts it,
+// NEGOTIATION: on a received quote, "Counter offer" lets Cinta Print propose its own price (status "countered"). The vendor accepts it,
 // sends a new price or declines in the Vendor Portal; the card keeps the whole price history. "Assign" works once the vendor is back to
 // "quoted" (= priced / agreed), at that price.
 // "Assign directly" (price already agreed) is still there as the second mode of step 3. payload.rates = what each vendor was paid
@@ -77,9 +77,9 @@ function Badge({ kind = "job", status, label }) {
 }
 
 // where the order came from: shop portal order or manual order
-function SourceTag({ source }) {
-  const manual = source === "manual";
-  return <span className={`vw-src ${manual ? "manual" : "shop"}`}>{manual ? "Manual" : "Shop"}</span>;
+// there is only one kind of order now (online), so no "Shop" / "Manual" tag is shown
+function SourceTag() {
+  return null;
 }
 
 // "is this order already with a vendor?" at one look: Not assigned / 1 of 3 assigned / Assigned
@@ -178,7 +178,7 @@ function EditJobModal({ job, onClose, onSaved }) {
 }
 
 /* ------------------------------------------------------------------ counter offer modal */
-// Star Offset answers a vendor's quote with its own price. The vendor sees it under Price Requests and accepts / re-quotes / declines.
+// Cinta Print answers a vendor's quote with its own price. The vendor sees it under Price Requests and accepts / re-quotes / declines.
 function CounterModal({ job, onClose, onSaved }) {
   const [price, setPrice] = useState(job.status === "countered" ? job.counter_price ?? "" : "");
   const [note, setNote] = useState(job.status === "countered" ? job.counter_note || "" : "");
@@ -273,10 +273,6 @@ function OrderPicker({ source, selectedId, onSelect, onSource, refreshKey }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return <section className="card vw-picker">
     <div className="vw-card-head"><h2>1 · Choose an order</h2><span>{total} order{total !== 1 ? "s" : ""}</span></div>
-    <div className="vw-switch" role="tablist" aria-label="Order type">
-      <button type="button" role="tab" aria-selected={!manual} className={!manual ? "on" : ""} onClick={() => onSource("shop")}>Shop orders</button>
-      <button type="button" role="tab" aria-selected={manual} className={manual ? "on" : ""} onClick={() => onSource("manual")}>Manual orders</button>
-    </div>
     <div className="vw-search"><Icon name="search" size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={manual ? "Order no (W012), customer, phone or work…" : "Order no, shop, phone or item…"} /></div>
     <div className="vw-chips">
       {(manual ? MANUAL_CHIPS : ORDER_CHIPS).map(([key, label]) => {
@@ -296,7 +292,7 @@ function OrderPicker({ source, selectedId, onSelect, onSource, refreshKey }) {
       {rows.map((o) => <button type="button" key={o.id} className={`vw-order ${o.source === "manual" ? "is-manual" : "is-shop"} assign-${o.assign?.state || "none"}${String(o.id) === String(selectedId) ? " on" : ""}`} onClick={() => onSelect(o.id)}>
         <span className="vw-avatar">{initials(party(o))}</span>
         <span className="vw-order-main">
-          <span className="vw-order-top"><span className="vw-order-no"><b>{o.order_no}</b><SourceTag source={o.source} /></span><Badge kind="order" status={o.status} label={o.status_label} /></span>
+          <span className="vw-order-top"><span className="vw-order-no"><b>{o.order_no}</b></span><Badge kind="order" status={o.status} label={o.status_label} /></span>
           <span className="vw-order-shop">{party(o)}</span>
           <small>{o.source === "manual" && o.work_name ? `${o.work_name} · ` : ""}{o.items} item{Number(o.items) !== 1 ? "s" : ""} · {o.items_text || "Printing items"}</small>
           <AssignTag assign={o.assign} full />
@@ -794,10 +790,6 @@ function JobsTab({ jobs, loading, vendors, filter, setFilter, onEdit, onAct, onR
           <option value="">All vendors</option>
           {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select></label>
-      <label className="vw-sel">Order type
-        <select value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
-          <option value="">All orders</option><option value="shop">Shop orders</option><option value="manual">Manual orders</option>
-        </select></label>
       <button type="button" className="vw-reset" disabled={!filtered} onClick={() => setFilter({ status: "", vendor: "", q: "", source: "" })}>Reset</button>
       <button type="button" className="vw-reset" onClick={onRefresh} disabled={loading}><Icon name="refresh" size={15} /> Refresh</button>
     </section>
@@ -847,7 +839,7 @@ export default function VendorWork() {
   const [sp, setSp] = useSearchParams();
   const tab = sp.get("tab") === "jobs" ? "jobs" : "assign";
   const orderId = sp.get("order") || "";
-  const source = sp.get("src") === "manual" ? "manual" : "shop";
+  const source = "shop"; // manual orders are gone: everything arrives online, so there is only one kind of order
 
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(true);
@@ -855,7 +847,7 @@ export default function VendorWork() {
   const [filter, setFilter] = useState({ status: "", vendor: "", q: "", source: "" });
   const [flash, setFlash] = useState(null);
   const [editJob, setEditJob] = useState(null);
-  const [counterJob, setCounterJob] = useState(null);   // the received quote Star Offset is answering with a counter offer
+  const [counterJob, setCounterJob] = useState(null);   // the received quote Cinta Print is answering with a counter offer
   const [refreshKey, setRefreshKey] = useState(0);
 
   const loadJobs = useCallback(() => {
@@ -946,7 +938,7 @@ export default function VendorWork() {
               : <section className="card vw-placeholder">
                   <span className="vw-empty-ico big"><Icon name="truck" size={30} /></span>
                   <h2>Pick an order to start</h2>
-                  <p>Choose a shop order or a manual order on the left. Then tick the items, pick a vendor and set the price and due date. One order can be split between several vendors.</p>
+                  <p>Choose an order on the left. Then tick the items, pick a vendor and set the price and due date. One order can be split between several vendors.</p>
                   <ol>
                     <li><b>1</b> Choose order</li><li><b>2</b> Tick items</li><li><b>3</b> Pick vendor</li><li><b>4</b> Price &amp; date</li>
                   </ol>

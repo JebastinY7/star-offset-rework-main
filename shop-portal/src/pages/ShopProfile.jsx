@@ -118,7 +118,7 @@ export default function ShopProfile() {
           <div className="sp-head">
             <div>
               <h2>Contact Information</h2>
-              <p className="muted small">How Star Offset reaches you about your orders.</p>
+              <p className="muted small">How Cinta Print reaches you about your orders.</p>
             </div>
             {!editing && <button type="button" className="sp-btn" onClick={startEdit}><Icon name="edit" size={15} /> Edit Details</button>}
           </div>
@@ -180,7 +180,7 @@ export default function ShopProfile() {
             <Icon name="info" size={20} />
             <div>
               <b>Need to change your shop name or account status?</b>
-              <p>Contact the Star Offset Printing administrator.</p>
+              <p>Contact the Cinta Print administrator.</p>
               <Link to="/contact">Contact Support <Icon name="arrow" size={14} /></Link>
             </div>
           </section>

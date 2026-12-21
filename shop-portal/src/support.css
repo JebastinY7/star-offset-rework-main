@@ -1,7 +1,7 @@
 /* Contact Support (builds on profile.css) */
 .sup { max-width:1040px; }
 .sup h1 { margin:0 0 2px; }
-.sup-cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
+.sup-cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; }
 .sup-card { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:18px; text-decoration:none; color:inherit; transition:transform .15s, box-shadow .15s, border-color .15s; border:1px solid transparent; }
 .sup-card:hover { transform:translateY(-2px); border-color:var(--accent); box-shadow:0 10px 24px -14px rgba(15, 26, 46, .4); }
 .sup-card .sp-ico { margin-bottom:8px; }
@@ -10,10 +10,17 @@
 .sup-action { margin-top:auto; padding-top:10px; display:inline-flex; align-items:center; gap:6px; font-size:13.5px; font-weight:700; color:var(--accent-dark); }
 .sup-hours { display:flex; align-items:center; gap:8px; margin:-4px 0 0; color:#4b5563; font-size:14px; }
 
-.sup-grid { grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); }
-.sup-fields { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.sup-grid { grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); align-items:stretch; }
+.sup-grid > .sp-card { display:flex; flex-direction:column; }
+.sup-grid > .sp-card > form { flex:1; display:flex; flex-direction:column; }
+.sup-grid .sp-actions { margin-top:auto; padding-top:18px; }
+.sup-fields { display:grid; grid-template-columns:1fr 1fr; gap:16px 14px; align-items:start; }
+.sup-fields .sp-field label { display:flex; align-items:baseline; gap:5px; min-height:20px; line-height:1.3; }
+.sup-fields .sp-field:not(.wide) .sp-input { align-items:center; min-height:46px; }
+.sup-fields .sp-field:not(.wide) .sp-input .icon { margin-top:0; }
+.sup-fields .sp-field.wide .sp-input textarea { min-height:150px; line-height:1.5; }
 .sup-fields .wide { grid-column:1 / -1; }
-.sp-input select { flex:1; min-width:0; border:0; outline:0; padding:11px 0; font:inherit; color:var(--ink); background:transparent; cursor:pointer; }
+.sup .sp-input select { flex:1; min-width:0; border:0; outline:0; box-shadow:none; padding:11px 0; font:inherit; color:var(--ink); background:transparent; cursor:pointer; }
 .sup-count { align-self:flex-end; }
 
 .sup-sent { display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; padding:24px 10px; }
@@ -22,14 +29,26 @@
 .sup-sent-icon { display:grid; place-items:center; width:58px; height:58px; border-radius:50%; background:#dcfce7; color:#166534; }
 
 .sup-q { border-bottom:1px solid #f0f0f0; }
-.sup-q:last-of-type { border-bottom:0; }
-.sup-q button { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; padding:13px 0; border:0; background:transparent; font:inherit; font-weight:600; text-align:left; color:var(--ink); cursor:pointer; }
+.sup .sup-q > button { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; padding:13px 0; border:0; background:transparent; font:inherit; font-weight:600; text-align:left; color:var(--ink); cursor:pointer; }
 .sup-q button .icon { flex:none; color:#6b7280; transition:transform .15s; }
 .sup-q.open button .icon { transform:rotate(180deg); color:var(--accent-dark); }
-.sup-q p { margin:0 0 14px; font-size:14.5px; line-height:1.55; color:#4b5563; }
+.sup-q p { margin:0 0 14px; padding-right:30px; font-size:14.5px; line-height:1.55; color:#4b5563; }
 .sup-more { display:inline-flex; align-items:center; gap:6px; margin-top:12px; font-weight:700; font-size:14px; color:var(--accent-dark); text-decoration:none; }
 .sup-more:hover { text-decoration:underline; }
-.sup-links { display:flex; flex-wrap:wrap; gap:4px 22px; }
+.sup-q:nth-last-child(2) { border-bottom:0; }
+.sup-links { display:flex; flex-wrap:wrap; gap:4px 22px; margin-top:auto; padding-top:4px; border-top:1px solid #f0f0f0; }
 
-@media (max-width:980px) { .sup-cards { grid-template-columns:repeat(2, 1fr); } .sup-grid { grid-template-columns:1fr; } }
-@media (max-width:520px) { .sup-cards, .sup-fields { grid-template-columns:1fr; } }
+@media (max-width:980px) { .sup-grid { grid-template-columns:1fr; } }
+@media (max-width:720px) { .sup-cards { grid-template-columns:1fr; } }
+@media (max-width:520px) { .sup-fields { grid-template-columns:1fr; } }
+
+/* dark theme: dark.css gives every button / select / input its own box, which turned the FAQ rows and the fields into boxes inside boxes */
+html[data-theme="dark"] .sup .sp-input select,
+html[data-theme="dark"] .sup .sp-input textarea,
+html[data-theme="dark"] .sup .sp-input input { border:0; background:transparent; box-shadow:none; border-radius:0; }
+html[data-theme="dark"] .sup .sup-q > button { border:0; border-radius:0; background:transparent; }
+html[data-theme="dark"] .sup .sup-q > button:hover { background:transparent; color:#4ade80; }
+html[data-theme="dark"] .sup .sup-q,
+html[data-theme="dark"] .sup .sup-links { border-color:var(--line); }
+html[data-theme="dark"] .sup .sup-q p { color:var(--muted); }
+html[data-theme="dark"] .sup .sp-input select option { background:var(--surface-2); color:var(--ink); }
