@@ -2,16 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import api from "../api";
 import "./VisitingCardSetup.css";
 
-const GSM_OPTIONS = ["100 GSM", "130 GSM", "170 GSM", "220 GSM", "250 GSM", "300 GSM"];
 const DIGITAL_LAMINATIONS = [
   "Without Lamination", "Single Side (Glossy)", "Double Side (Glossy)",
   "Single Side (3D)", "Double Side (3D)", "Single Side (Matt)", "Double Side (Matt)",
 ];
 const OFFSET_LAMINATIONS = {
-  single: ["Single Side (Glossy)", "Single Side (Matt)"],
-  double: ["Double Side (Glossy)", "Double Side (Matt)"],
+  single: ["Without Lamination", "Single Side (Glossy)", "Single Side (Matt)"],
+  double: ["Without Lamination", "Double Side (Glossy)", "Double Side (Matt)"],
 };
-const DEFAULTS = { method: "", gsm: "", size: "3.5 x 2", sides: "", lamination: "", qty: "", jobs: "1" };
+const DEFAULTS = { method: "", sides: "", lamination: "", qty: "", jobs: "1" };
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function VisitingCardSetup({
@@ -19,7 +18,7 @@ export default function VisitingCardSetup({
   priceType = "customer", priceEndpoint = "/billing/visiting-card-price/", allowRateTypeChange = false,
 }) {
   const [form, setForm] = useState(() => {
-    const next = { ...DEFAULTS, ...(initial || {}), size: "3.5 x 2" };
+    const next = { ...DEFAULTS, ...(initial || {}) };
     if (!["digital", "offset"].includes(next.method)) next.method = "";
     if (!["single", "double"].includes(next.sides)) next.sides = "";
     if (!next.lamination) next.lamination = next.method === "digital" ? "Without Lamination" : "";
@@ -37,9 +36,8 @@ export default function VisitingCardSetup({
   const update = (key, value) => setForm((current) => {
     const next = { ...current, [key]: value };
     if (key === "method") {
-      next.gsm = "";
       next.sides = "";
-      next.lamination = value === "digital" ? "Without Lamination" : "";
+      next.lamination = "";
       next.qty = "";
       next.jobs = "1";
     }
@@ -55,15 +53,15 @@ export default function VisitingCardSetup({
     let cancelled = false;
     const validQty = offset ? [500, 1000].includes(quantity) : quantity >= 1 && quantity <= 1000000;
     const commonReady = Boolean(form.method && form.sides && form.lamination && validQty && jobs >= 1 && jobs <= 10000);
-    const digitalReady = !offset ? Boolean(form.gsm && commonReady) : commonReady;
-    if (!digitalReady) {
+    const selectionReady = commonReady;
+    if (!selectionReady) {
       setPrice(null); setPriceError(""); setPricing(false);
       return undefined;
     }
     setPricing(true); setPrice(null); setPriceError("");
     const timer = setTimeout(() => {
       api.get(priceEndpoint, { params: {
-        gsm: form.gsm, size: "3.5 x 2", qty: quantity, sides: form.sides,
+        qty: quantity, sides: form.sides,
         lamination: form.lamination, price_type: activePriceType, method: form.method, jobs,
       } }).then((response) => {
         if (cancelled) return;
@@ -74,11 +72,10 @@ export default function VisitingCardSetup({
       }).finally(() => { if (!cancelled) setPricing(false); });
     }, 160);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [form.method, form.gsm, form.sides, form.lamination, quantity, jobs, activePriceType, priceEndpoint, offset]);
+  }, [form.method, form.sides, form.lamination, quantity, jobs, activePriceType, priceEndpoint, offset]);
 
   const summary = useMemo(() => {
     const bits = [`Printing Type: ${form.method ? form.method[0].toUpperCase() + form.method.slice(1) : ""}`];
-    if (!offset) bits.push(`GSM: ${form.gsm}`, "Size: 3.5 x 2");
     bits.push(`Print Variant: ${form.sides === "single" ? "Single side" : "Double side"}`, `Lamination: ${form.lamination}`, `Quantity: ${quantity.toLocaleString("en-IN")}`);
     if (offset) bits.push(`Jobs: ${jobs}`);
     return bits.join(" · ");
@@ -88,8 +85,9 @@ export default function VisitingCardSetup({
   const submit = () => {
     if (!ready) return;
     const visitingCard = {
-      method: form.method, gsm: offset ? "" : form.gsm, size: "3.5 x 2", sides: form.sides,
+      method: form.method, sides: form.sides,
       lamination: form.lamination, qty: quantity, jobs: offset ? jobs : 1, priceType: activePriceType,
+      ...(offset ? {} : { cardsPerSheet: 30, billableSheets: Number(price.billable_sheets || 0) }),
     };
     onAdd?.({
       billingType: "visiting", name: `Visiting Card — ${summary}`, qty: quantity,
@@ -119,23 +117,17 @@ export default function VisitingCardSetup({
       {form.method && <>
         <div className="vc-section-title">Other selections</div>
         <div className="vc-fields">
-          {!offset && <>
-            <label>1. GSM<select value={form.gsm} onChange={(e) => update("gsm", e.target.value)}>
-              <option value="">Select GSM</option>{GSM_OPTIONS.map((gsm) => <option key={gsm} value={gsm}>{gsm}</option>)}
-            </select></label>
-            <label>2. Size<input type="text" value="3.5 x 2" readOnly /></label>
-          </>}
-          <label>{offset ? "1. Print Variant" : "3. Print Variant"}
+          <label>1. Print Variant
             <select value={form.sides} onChange={(e) => update("sides", e.target.value)}>
               <option value="">Select print variant</option><option value="single">Single side</option><option value="double">Double side</option>
             </select>
           </label>
-          <label>{offset ? "2. Lamination" : "4. Lamination"}
+          <label>2. Lamination
             <select value={form.lamination} onChange={(e) => update("lamination", e.target.value)} disabled={!form.sides}>
               <option value="">Select lamination</option>{laminationOptions.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
-          <label>{offset ? "3. Quantity" : "5. Quantity"}
+          <label>3. Quantity
             {offset ? <select value={form.qty} onChange={(e) => update("qty", e.target.value)}>
               <option value="">Select quantity</option><option value="500">500</option><option value="1000">1000</option>
             </select> : <input type="number" min="1" max="1000000" step="1" value={form.qty} placeholder="Enter quantity" onChange={(e) => update("qty", e.target.value.replace(/\D/g, "").slice(0, 7))} />}

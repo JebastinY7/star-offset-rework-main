@@ -19,9 +19,13 @@ export default function Cart() {
   useEffect(() => {
     let live = true;
     Promise.all(items.map((i) =>
-      (i.params?.kind === "visiting"
+      (i.params?.kind === "invitation"
+        ? api.get("/shop/invitation-price/", { params: {
+            size: i.params.invitation?.size, qty: i.params.qty, sides: i.params.invitation?.sides,
+            method: i.params.invitation?.method || "digital", lamination: i.params.invitation?.lamination, price_type: "shop",
+          } })
+        : i.params?.kind === "visiting"
         ? api.get("/shop/visiting-card-price/", { params: {
-            gsm: i.params.visiting_card?.gsm, size: i.params.visiting_card?.size,
             qty: i.params.qty, sides: i.params.visiting_card?.sides,
             method: i.params.visiting_card?.method,
             lamination: i.params.visiting_card?.lamination, price_type: "shop",

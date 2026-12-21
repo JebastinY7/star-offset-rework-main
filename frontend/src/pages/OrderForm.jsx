@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import { useAuth } from "../AuthContext";
 import CustomerForm from "../components/CustomerForm";
@@ -9,6 +9,7 @@ import "./billing.css";
 import "./orders.css";
 import Icon from "../components/Icon";
 import VisitingCardSetup from "../components/VisitingCardSetup";
+import InvitationSetup from "../components/InvitationSetup";
 
 // Add order  = /orders/new
 // Edit order = /orders/:orderId/edit   (admin only)
@@ -42,7 +43,7 @@ function Pick({ list, value, onChange, label }) {
 
 export default function OrderForm() {
   const { orderId } = useParams();
-  const [sp] = useSearchParams();
+  const location = useLocation(); // { from: "/orders?page=2&status=pending" } sent by the Orders list
   const nav = useNavigate();
   const { user } = useAuth();
   const editing = Boolean(orderId);
@@ -72,6 +73,7 @@ export default function OrderForm() {
   const [svcIdx, setSvcIdx] = useState(0);
   const [showJobs, setShowJobs] = useState(false);
   const [editingVisitingCard, setEditingVisitingCard] = useState(null);
+  const [editingInvitation, setEditingInvitation] = useState(null);
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,7 +90,7 @@ export default function OrderForm() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const focusQty = () => setTimeout(() => qtyRef.current?.focus(), 60);
   const focusService = () => setTimeout(() => svcRef.current?.focus(), 60);
-  const backTo = `/orders?page=${sp.get("page") || 1}`;
+  const backTo = location.state?.from || "/orders";
 
   const total = useMemo(() => round2(items.reduce((s, i) => s + i.total, 0)), [items]);
   const advanceNum = Math.min(Math.max(num(advance), 0), total);
@@ -169,13 +171,12 @@ export default function OrderForm() {
   };
 
   const chooseServiceSuggestion = (c) => {
-    if (c?.__visitingCard) {
-      setSvcText("Visiting Card");
-      setSvcOpen(false);
-      setMode("digital");
-      chooseDCategory(String(c.id));
+    if (c?.__invitation) {
+      setSvcText("Invitation"); setSvcOpen(false); setMode("digital");
+      setForm((f) => ({ ...f, dCategoryId: "invitation", dGsmId: "", dProductId: "", dLaminationId: "" }));
       return;
     }
+    if (c?.__visitingCard) { setSvcText("Visiting Card"); setSvcOpen(false); setMode("digital"); chooseDCategory(String(c.id)); return; }
     chooseCategory(c);
   };
 
@@ -196,7 +197,7 @@ export default function OrderForm() {
   const chooseDCategory = async (id) => {
     setForm((f) => ({ ...f, dCategoryId: id, dGsmId: "", dProductId: "", dLaminationId: "" }));
     setLists((l) => ({ ...l, gsms: [], products: [], laminations: [] }));
-    if (!id || nameOf(meta.digital_categories, id).trim().toLowerCase() === "visiting card") return;
+    if (!id || id === "invitation" || nameOf(meta.digital_categories, id).trim().toLowerCase() === "visiting card") return;
     const rows = await load("/billing/digital-gsm/", { category_id: id }, "gsms", (d) => d.gsms);
     if (rows.length === 1) await chooseDGsm(String(rows[0].id));
   };
@@ -209,18 +210,20 @@ export default function OrderForm() {
   const resetEntry = (nextMode = mode) => {
     setMode(nextMode);
     setForm({ ...emptyForm, dDeliveryId: meta.delivery_types.length === 1 ? String(meta.delivery_types[0].id) : "" });
-    setPreview(null); setLists(emptyLists); setSvcText(""); setSvcOpen(false); setShowJobs(false); setEditingVisitingCard(null);
+    setPreview(null); setLists(emptyLists); setSvcText(""); setSvcOpen(false); setShowJobs(false); setEditingVisitingCard(null); setEditingInvitation(null);
   };
   const switchMode = (m) => { resetEntry(m); if (m === "normal") focusService(); };
 
   /* ---------- service search + quick add ---------- */
   const catSelected = Boolean(form.categoryId);
   const isVisitingCard = mode === "digital" && nameOf(meta.digital_categories, form.dCategoryId).trim().toLowerCase() === "visiting card";
+  const isInvitation = mode === "digital" && form.dCategoryId === "invitation";
   const matches = useMemo(() => {
     const q = svcText.trim().toLowerCase();
     const rows = meta.categories.filter((c) => c.name.toLowerCase().includes(q));
     const visiting = meta.digital_categories.find((c) => c.name.trim().toLowerCase() === "visiting card");
     if (visiting && q && ["visiting card", "visting card", "business card"].some((term) => term.includes(q) || q.includes(term))) rows.unshift({ ...visiting, __visitingCard: true });
+    if ((q && "invitation".includes(q)) || q.includes("invitation")) rows.unshift({ id: "invitation", name: "Invitation", __invitation: true });
     return rows.slice(0, 8);
   }, [meta.categories, meta.digital_categories, svcText]);
   const quick = useMemo(
@@ -317,6 +320,12 @@ export default function OrderForm() {
 
   const editItem = async (index) => {
     const it = items[index];
+    if (it.billingType === "invitation") {
+      setItems((list) => list.filter((_, i) => i !== index));
+      setMsg(""); setEditingInvitation(it.invitation || {}); setMode("digital"); setSvcText("Invitation");
+      setForm({ ...emptyForm, dCategoryId: "invitation", qty: String(it.qty) });
+      return;
+    }
     if (it.billingType === "visiting") {
       const visitingCategory = meta.digital_categories.find((c) => c.name.trim().toLowerCase() === "visiting card");
       if (!visitingCategory) { setMsg("Visiting Card setup is unavailable. Please refresh the page."); return; }
@@ -582,13 +591,17 @@ export default function OrderForm() {
 
           {mode === "digital" && (
             <>
-              {!isVisitingCard && <div className="bl-chips">
+              {!isVisitingCard && !isInvitation && <div className="bl-chips">
                 {meta.digital_categories.map((c) => (
                   <button key={c.id} type="button" className={`bl-chip${String(c.id) === form.dCategoryId ? " on" : ""}`}
                     onClick={() => chooseDCategory(String(c.id))}>{c.name}</button>
                 ))}
               </div>}
-              {form.dCategoryId && (isVisitingCard ? (
+              {form.dCategoryId && (isInvitation ? (
+                <InvitationSetup initial={editingInvitation || undefined} priceType={rateType} onAdd={(item) => {
+                  setItems((rows) => [...rows, item]); setEditingInvitation(null); setMsg(""); setNotice("Invitation added with calculated price."); resetEntry("normal");
+                }} />
+              ) : isVisitingCard ? (
                 <VisitingCardSetup initial={editingVisitingCard || undefined} priceType={rateType} onAdd={(item) => {
                   setItems((rows) => [...rows, item]);
                   setMsg(""); setNotice("Visiting Card added with calculated price."); resetEntry("normal");

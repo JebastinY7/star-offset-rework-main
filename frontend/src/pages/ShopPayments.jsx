@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 import Pagination from "../components/Pagination";
@@ -48,6 +48,15 @@ const shopCell = (s) => (
   </>
 );
 
+// Tab, period, search, filter chip and page all live in the URL (?tab=wallets&q=..&view=..&page=2), so
+// opening an order and coming Back (or refreshing) shows exactly the same view.
+const patchParams = (setSp, changes) => setSp((prev) => {
+  const n = new URLSearchParams(prev);
+  Object.entries(changes).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k)));
+  return n;
+}, { replace: true });
+const pageParam = (p) => (p > 1 ? String(p) : "");
+
 // shared by both tabs: load a list from the API with a short typing pause
 function useList(url, params, page, tick) {
   const [res, setRes] = useState({ key: "", data: null, error: "" });
@@ -78,13 +87,16 @@ function Foot({ count, page, setPage }) {
 }
 
 /* ---------------------------------------------------------------- payments */
-function Payments({ initialQ, tick }) {
+function Payments({ tick }) {
   const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const period = periodFromParams(sp);
   const { from, to } = period;
-  const [q, setQ] = useState(initialQ);
-  const [view, setView] = useState("");
-  const [page, setPage] = useState(1);
+  const q = sp.get("q") || "";
+  const view = sp.get("view") || "";
+  const page = Math.max(1, Number(sp.get("page")) || 1);
+  const setPage = (p) => patchParams(setSp, { page: pageParam(p) });
+  const back = location.pathname + location.search;
 
   const params = { date_from: from, date_to: to, ...(view ? { view } : {}), ...(q.trim() ? { q: q.trim() } : {}) };
   const { data, error, loading } = useList("/admin/shop-payments/", params, page, tick);
@@ -92,7 +104,7 @@ function Payments({ initialQ, tick }) {
   const rows = data?.results || [];
   const filtered = Boolean(q || view);
 
-  const applyPeriod = ({ from: f, to: t }) => { setSp({ date_from: f, date_to: t }); setPage(1); };
+  const applyPeriod = ({ from: f, to: t }) => patchParams(setSp, { date_from: f, date_to: t, page: "" });
 
   const stats = s && [
     ["Payments Received", money(s.received), "recv", `${s.received_count} ${s.received_count === 1 ? "payment" : "payments"} via Razorpay`],
@@ -118,7 +130,7 @@ function Payments({ initialQ, tick }) {
         <div className="bl-chips rp-chips">
           {CHIPS.filter(([v, , countKey]) => v !== "refunds" || s[countKey] > 0 || view === "refunds").map(([v, label, countKey, amountKey]) => (
             <button key={v || "all"} type="button" className={`bl-chip${view === v ? " on" : ""}`}
-              onClick={() => { setView(view === v ? "" : v); setPage(1); }}>
+              onClick={() => patchParams(setSp, { view: view === v ? "" : v, page: "" })}>
               {label} · {amountKey ? money(s[amountKey]) : s[countKey]}
             </button>
           ))}
@@ -130,9 +142,9 @@ function Payments({ initialQ, tick }) {
           <div className="search-box">
             <Icon name="search" size={16} />
             <input placeholder="Search shop / phone / payment ID / order no." value={q}
-              onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search" />
+              onChange={(e) => patchParams(setSp, { q: e.target.value, page: "" })} aria-label="Search" />
           </div>
-          <button type="button" disabled={!filtered} onClick={() => { setQ(""); setView(""); setPage(1); }}>Clear</button>
+          <button type="button" disabled={!filtered} onClick={() => patchParams(setSp, { q: "", view: "", page: "" })}>Clear</button>
         </div>
       </div>
 
@@ -164,7 +176,7 @@ function Payments({ initialQ, tick }) {
                     <td className="sp-details">
                       <span>{r.description || "—"}</span>
                       {r.order_id
-                        ? <Link className="sp-ref link" to={`/shop-orders/${r.order_id}`}>{r.order_no}</Link>
+                        ? <Link className="sp-ref link" to={`/shop-orders/${r.order_id}`} state={{ from: back }}>{r.order_no}</Link>
                         : (r.reference || r.razorpay_order_id) && <span className="sp-ref">{r.reference || r.razorpay_order_id}</span>}
                     </td>
                     <td><span className={`pill ${statusTone}`}>{statusLabel}</span></td>
@@ -185,8 +197,10 @@ function Payments({ initialQ, tick }) {
 
 /* ------------------------------------------------------------------ wallets */
 function Wallets({ tick, onOpen }) {
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [sp, setSp] = useSearchParams();
+  const q = sp.get("wq") || "";
+  const page = Math.max(1, Number(sp.get("wpage")) || 1);
+  const setPage = (p) => patchParams(setSp, { wpage: pageParam(p) });
   const { data, error, loading } = useList("/admin/shop-payments/wallets/", q.trim() ? { q: q.trim() } : {}, page, tick);
   const s = data?.summary;
   const rows = data?.results || [];
@@ -206,9 +220,9 @@ function Wallets({ tick, onOpen }) {
         <div className="rp-filter-row" style={{ gridTemplateColumns: "minmax(220px, 1fr) auto" }}>
           <div className="search-box">
             <Icon name="search" size={16} />
-            <input placeholder="Search shop / phone / email" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search shops" />
+            <input placeholder="Search shop / phone / email" value={q} onChange={(e) => patchParams(setSp, { wq: e.target.value, wpage: "" })} aria-label="Search shops" />
           </div>
-          <button type="button" disabled={!q} onClick={() => { setQ(""); setPage(1); }}>Clear</button>
+          <button type="button" disabled={!q} onClick={() => patchParams(setSp, { wq: "", wpage: "" })}>Clear</button>
         </div>
       </div>
 
@@ -249,12 +263,13 @@ function Wallets({ tick, onOpen }) {
 
 /* --------------------------------------------------------------------- page */
 export default function ShopPayments() {
-  const [sp] = useSearchParams();
-  const [tab, setTab] = useState(sp.get("tab") === "wallets" ? "wallets" : "payments");
-  const [jump, setJump] = useState({ q: sp.get("q") || "", n: 0 }); // n changes -> the payments tab starts fresh with this search
+  const [sp, setSp] = useSearchParams();
+  const tab = sp.get("tab") === "wallets" ? "wallets" : "payments";
   const [tick, setTick] = useState(0);
 
-  const openShop = (name) => { setJump((j) => ({ q: name, n: j.n + 1 })); setTab("payments"); };
+  const setTab = (t) => patchParams(setSp, { tab: t === "wallets" ? "wallets" : "" });
+  // "View payments" on a wallet row -> Transactions tab searched for that shop
+  const openShop = (name) => patchParams(setSp, { tab: "", q: name, view: "", page: "" });
 
   return (
     <>
@@ -275,7 +290,7 @@ export default function ShopPayments() {
       </div>
 
       {tab === "payments"
-        ? <Payments key={jump.n} initialQ={jump.q} tick={tick} />
+        ? <Payments tick={tick} />
         : <Wallets tick={tick} onOpen={openShop} />}
     </>
   );

@@ -17,6 +17,7 @@ from .models import ShopQuotationRequest, ShopQuotationRequestItem
 from .shop_portal_api import IsShopUser
 from .shop_pricing_api import _qty, describe, estimate_for
 from .visiting_card_pricing import calculate_visiting_card_price
+from .invitation_pricing import calculate_invitation_price
 
 MAX_ITEMS = 50
 # only these keys are kept from the browser's item, and only as ids
@@ -24,6 +25,7 @@ PARAM_KEYS = {
     "normal": ("kind", "service_id", "size_id", "variant_id", "qty"),
     "digital": ("kind", "lamination_id", "side", "delivery_id", "qty"),
     "visiting": ("kind", "qty", "visiting_card"),
+    "invitation": ("kind", "qty", "invitation"),
 }
 
 
@@ -34,9 +36,12 @@ def _clean(raw):
         return None
     if params["kind"] == "visiting":
         vc = params.get("visiting_card")
-        if not isinstance(vc, dict):
-            return None
+        if not isinstance(vc, dict): return None
         return {"kind": "visiting", "qty": params.get("qty"), "visiting_card": vc}
+    if params["kind"] == "invitation":
+        invitation = params.get("invitation")
+        if not isinstance(invitation, dict): return None
+        return {"kind": "invitation", "qty": params.get("qty"), "invitation": invitation}
     return {k: params.get(k) for k in PARAM_KEYS[params["kind"]] if params.get(k) not in (None, "")} | {"kind": params["kind"]}
 
 
@@ -52,6 +57,29 @@ def shop_request_create(request):
     lines = []
     for n, raw in enumerate(raw_items, start=1):
         params = _clean(raw)
+        if params and params.get("kind") == "invitation":
+            invitation = params.get("invitation") or {}
+            try:
+                qty = int(params.get("qty") or invitation.get("qty") or 0)
+                price = calculate_invitation_price(
+                    size=invitation.get("size"), sides=invitation.get("sides"), qty=qty,
+                    lamination=invitation.get("lamination", "Without Lamination"),
+                    price_type="shop", method=invitation.get("method", "digital"),
+                    jobs=invitation.get("jobs", 1),
+                )
+            except (TypeError, ValueError) as exc:
+                return Response({"error": f"Item {n}: {exc}"}, status=400)
+            params["qty"] = qty
+            spec = [
+                {"label": "Printing Type", "value": str(invitation.get("method") or "digital").title()},
+                {"label": "Size", "value": str(invitation.get("size") or "")},
+                {"label": "Print Variant", "value": "Single Side" if invitation.get("sides") == "single" else "Double Side"},
+                {"label": "Lamination", "value": str(invitation.get("lamination") or "Without Lamination")},
+            ]
+            if str(invitation.get("method") or "digital").lower() == "offset":
+                spec.append({"label": "Jobs", "value": str(invitation.get("jobs") or 1)})
+            lines.append((params, ("Invitation", spec), price["total"]))
+            continue
         if params and params.get("kind") == "visiting":
             vc = params.get("visiting_card") or {}
             try:
@@ -65,11 +93,6 @@ def shop_request_create(request):
                 return Response({"error": f"Item {n}: {exc}"}, status=400)
             params["qty"] = qty
             spec = [{"label": "Printing Method", "value": str(vc.get("method") or "").title()}]
-            if vc.get("method") != "offset":
-                spec.extend([
-                    {"label": "GSM", "value": str(vc.get("gsm") or "")},
-                    {"label": "Size", "value": str(vc.get("size") or "")},
-                ])
             spec.extend([
                 {"label": "Print Variant", "value": "Single side" if vc.get("sides") == "single" else "Double side"},
                 {"label": "Lamination", "value": str(vc.get("lamination") or "Without Lamination")},

@@ -6,6 +6,7 @@ import ArtworkPicker, { totalSize } from "../components/ArtworkPicker";
 import Icon from "../components/Icon";
 import ServiceConfigurator from "../components/ServiceConfigurator";
 import VisitingCardSetup from "../components/VisitingCardSetup";
+import InvitationSetup from "../components/InvitationSetup";
 import { money, useServiceData } from "../serviceConfig";
 import "../orderflow.css";
 
@@ -29,9 +30,11 @@ export default function PlaceOrder() {
   const [files, setFiles] = useState([]);
   const [dtp, setDtp] = useState(() => ({ fontFamily: query.get("preferred_font") || "", fontSize: "", notes: "" }));
   const isVisitingCardChoice = choice === "visiting-card";
-  const { data, error } = useServiceData(isVisitingCardChoice ? "" : choice);
+  const isInvitationChoice = choice === "invitation";
+  const { data, error } = useServiceData(isVisitingCardChoice || isInvitationChoice ? "" : choice);
   const isDtp = (data?.name || "").trim().toLowerCase() === "dtp";
   const isVisitingCard = isVisitingCardChoice || (data?.name || "").trim().toLowerCase() === "visiting card";
+  const isInvitation = isInvitationChoice || (data?.name || "").trim().toLowerCase() === "invitation";
   const [round, setRound] = useState(0); // changes after each "Add to Cart" so the next item starts blank
   const [lastAdded, setLastAdded] = useState("");
 
@@ -87,6 +90,7 @@ export default function PlaceOrder() {
             <select value={choice} onChange={(e) => { setChoice(e.target.value); if (e.target.value !== preset?.service) setPreset(null); }} disabled={services === null} aria-label="Printing service">
               <option value="">{services === null ? "Loading services…" : "Select a printing service"}</option>
               <option value="visiting-card">Visiting Card — configure options</option>
+              <option value="invitation">Invitation — configure options</option>
               {GROUPS.map((g) => {
                 const list = (services || []).filter((s) => s.kind === g.kind).sort((a, b) => a.name.localeCompare(b.name));
                 return list.length ? (
@@ -99,22 +103,42 @@ export default function PlaceOrder() {
             <p className="muted small">Want to compare rates first? <Link to="/prices">Browse printing prices</Link></p>
           </section>
 
+          {isInvitation && (
+            <InvitationSetup title="Invitation configuration" addLabel="Add Invitation to Cart"
+              priceType="shop" priceEndpoint="/shop/invitation-price/" shopDisplay
+              initial={query.get("invitation") === "1" ? {
+                method: query.get("method") || "digital", size: query.get("size") || "", sides: query.get("sides") || "",
+                lamination: query.get("lamination") || (query.get("method") === "offset" ? "" : "Without Lamination"),
+                qty: query.get("qty") || "", jobs: query.get("jobs") || "1",
+              } : undefined}
+              onAdd={(item) => {
+                const invitation = item.invitation;
+                const spec = [
+                  { label: "Printing Type", value: invitation.method === "offset" ? "Offset" : "Digital" },
+                  { label: "Size", value: invitation.size },
+                  { label: "Print Variant", value: invitation.sides === "single" ? "Single Side" : "Double Side" },
+                  { label: "Lamination", value: invitation.lamination },
+                  ...(invitation.method === "offset" ? [{ label: "Jobs", value: String(invitation.jobs || 1) }] : []),
+                ];
+                addItem({ kind: "invitation", service_name: "Invitation", qty: invitation.qty, spec,
+                  params: { kind: "invitation", qty: invitation.qty, invitation }, estimate: item.estimate }, files);
+                setLastAdded(`Invitation × ${Number(invitation.qty).toLocaleString("en-IN")}`);
+                setFiles([]); setChoice(""); setPreset(null); setRound((r) => r + 1);
+              }} />
+          )}
+
           {isVisitingCard && (
           <VisitingCardSetup title="Visiting Card configuration" addLabel="Add Visiting Card to Cart"
             priceType="shop" priceEndpoint="/shop/visiting-card-price/"
             initial={query.get("visiting_card") === "1" ? {
-              method: query.get("method") || "", gsm: query.get("gsm") || "",
-              size: "3.5 x 2", lamination: query.get("lamination") || "Without Lamination",
+              method: query.get("method") || "",
+              lamination: query.get("lamination") || "Without Lamination",
               sides: query.get("sides") || "", qty: query.get("qty") || "", jobs: query.get("jobs") || "1",
             } : undefined}
             onAdd={(item) => {
               const vc = item.visitingCard;
               const spec = [
                 { label: "Printing Type", value: vc.method === "digital" ? "Digital" : "Offset" },
-                ...(vc.method === "offset" ? [] : [
-                  { label: "GSM", value: vc.gsm },
-                  { label: "Size", value: vc.size },
-                ]),
                 { label: "Print Variant", value: vc.sides === "single" ? "Single side" : "Double side" },
                 { label: "Lamination", value: vc.lamination },
                 ...(vc.method === "offset" ? [{ label: "Jobs", value: String(vc.jobs || 1) }] : []),
@@ -128,11 +152,11 @@ export default function PlaceOrder() {
             }} />
           )}
           {error && <p className="alert error">{error}</p>}
-          {choice && !isVisitingCard && !data && !error && <p className="muted">Loading…</p>}
+          {choice && !isVisitingCard && !isInvitation && !data && !error && <p className="muted">Loading…</p>}
 
           {data && (
             <>
-            {!isVisitingCard && <h2 className="pf-h"><span className="step-no">2</span> {data.name}: specifications and quantity</h2>}
+            {!isVisitingCard && !isInvitation && <h2 className="pf-h"><span className="step-no">2</span> {data.name}: specifications and quantity</h2>}
             {isDtp && (
               <section className="card pf-step dtp-preferences">
                 <h3>DTP typography preferences</h3>
@@ -144,7 +168,7 @@ export default function PlaceOrder() {
                 </div>
               </section>
             )}
-            {!isVisitingCard && <ServiceConfigurator key={choice} data={data} initial={preset?.service === choice ? preset : undefined}>
+            {!isVisitingCard && !isInvitation && <ServiceConfigurator key={choice} data={data} initial={preset?.service === choice ? preset : undefined}>
               {(s) => (
                 <>
                   <section className="card pf-step">

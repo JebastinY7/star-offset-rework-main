@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import { useAuth } from "../AuthContext";
 import CustomerForm from "../components/CustomerForm";
 import VisitingCardSetup from "../components/VisitingCardSetup";
+import InvitationSetup from "../components/InvitationSetup";
 import { num } from "../lib/billing";
 import { previewDigital, previewNormal, round2 } from "../lib/pricing";
 import "./billing.css";
@@ -27,12 +28,12 @@ const emptyLists = { sizes: [], variants: [], gsms: [], products: [], lamination
 
 // "Visiting Card, Bill Book" - the list's Work column when the user does not type one
 const workFromItems = (items) =>
-  [...new Set(items.map((i) => (i.billingType === "manual" ? i.name : i.billingType === "visiting" ? "Visiting Card" : i.name.split(" - ")[0]).trim()).filter(Boolean))]
+  [...new Set(items.map((i) => (i.billingType === "manual" ? i.name : i.billingType === "visiting" ? "Visiting Card" : i.billingType === "invitation" ? "Invitation" : i.name.split(" - ")[0]).trim()).filter(Boolean))]
     .join(", ").slice(0, 200);
 
 export default function QuotationForm() {
   const { quotationId } = useParams();
-  const [sp] = useSearchParams();
+  const location = useLocation(); // { from: "/quotations?page=2&billed=no" } sent by the Quotations list
   const nav = useNavigate();
   const { user } = useAuth();
   const editing = Boolean(quotationId);
@@ -59,16 +60,18 @@ export default function QuotationForm() {
   const [lists, setLists] = useState(emptyLists);
   const [preview, setPreview] = useState(null);
   const [editingVisitingCard, setEditingVisitingCard] = useState(null);
+  const [editingInvitation, setEditingInvitation] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(editing);
   const searchTimer = useRef();
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const backTo = `/quotations?page=${sp.get("page") || 1}&q=${encodeURIComponent(sp.get("q") || "")}`;
-  const leaveTo = editing ? backTo : "/quotations";
+  const backTo = location.state?.from || "/quotations";
+  const leaveTo = backTo;
   const isManual = mode === "normal" && form.categoryId === "manual";
   const isVisitingCard = mode === "normal" && form.categoryId === "visiting-card";
+  const isInvitation = mode === "normal" && form.categoryId === "invitation";
 
   const subtotal = useMemo(() => round2(items.reduce((s, i) => s + i.total, 0)), [items]);
   const discountAmt = Math.max(num(discount), 0);
@@ -131,7 +134,7 @@ export default function QuotationForm() {
     const id = e.target.value;
     setForm((f) => ({ ...f, categoryId: id, sizeId: "", variantId: "", manualName: "", manualPrice: "" }));
     setLists((l) => ({ ...l, sizes: [], variants: [] }));
-    if (id && id !== "manual" && id !== "visiting-card") load("/billing/sizes/", { category_id: id }, "sizes", (d) => d.sizes);
+    if (id && id !== "manual" && id !== "visiting-card" && id !== "invitation") load("/billing/sizes/", { category_id: id }, "sizes", (d) => d.sizes);
   };
   const onSize = (e) => {
     const id = e.target.value;
@@ -159,7 +162,7 @@ export default function QuotationForm() {
     setLists((l) => ({ ...l, laminations: [] }));
     if (id) load("/billing/digital-laminations/", { product_id: id }, "laminations", (d) => d.laminations);
   };
-  const resetEntry = () => { setForm(emptyForm); setPreview(null); setLists(emptyLists); setEditingVisitingCard(null); };
+  const resetEntry = () => { setForm(emptyForm); setPreview(null); setLists(emptyLists); setEditingVisitingCard(null); setEditingInvitation(null); };
   const switchMode = (m) => { setMode(m); resetEntry(); };
 
   /* ---------- live price preview (list price, no discount) ---------- */
@@ -250,6 +253,12 @@ export default function QuotationForm() {
     const it = items[index];
     setMsg("");
 
+    if (it.billingType === "invitation") {
+      setEditIndex(index); setMode("normal"); setLists(emptyLists); setPreview(null);
+      setEditingInvitation(it.invitation || {});
+      setForm({ ...emptyForm, categoryId: "invitation", qty: String(it.qty), job: 1 });
+      return;
+    }
     if (it.billingType === "visiting") {
       setEditIndex(index); setMode("normal"); setLists(emptyLists); setPreview(null);
       setEditingVisitingCard(it.visitingCard || {});
@@ -309,7 +318,7 @@ export default function QuotationForm() {
     };
     try {
       const r = editing ? await api.put(`/quotations/${quotationId}/`, body) : await api.post("/quotations/", body);
-      if (andPrint) nav(`/quotations/${r.data.id}/bill?print=1&page=${sp.get("page") || 1}&q=${encodeURIComponent(sp.get("q") || "")}`);
+      if (andPrint) nav(`/quotations/${r.data.id}/bill?print=1`, { state: { from: backTo } });
       else nav(leaveTo);
     } catch (e) { setMsg(errorText(e)); setBusy(false); }
   };
@@ -396,10 +405,14 @@ export default function QuotationForm() {
                     <option value="">Select</option>
                     <option value="manual">OTHERS</option>
                     <option value="visiting-card">Visiting Card</option>
+                    <option value="invitation">Invitation</option>
                     {meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </label>
-                {isVisitingCard ? (
+                {isInvitation ? (
+                  <div className="span2"><InvitationSetup title="Invitation configuration" addLabel={editIndex >= 0 ? "Update invitation" : "Add invitation"} initial={editingInvitation || undefined} priceType={rateType} allowRateTypeChange
+                    onAdd={(item) => { setEditingInvitation(null); commitItem({ ...item, billingType: "invitation" }); }} /></div>
+                ) : isVisitingCard ? (
                   <div className="span2"><VisitingCardSetup title="Visiting Card configuration" addLabel="Add visiting card" initial={editingVisitingCard || undefined} priceType={rateType} allowRateTypeChange
                     onAdd={(item) => commitItem({ ...item, billingType: "visiting" })} /></div>
                 ) : isManual ? (
@@ -422,7 +435,7 @@ export default function QuotationForm() {
                     </label>
                   </>
                 )}
-                {!isVisitingCard && <>
+                {!isVisitingCard && !isInvitation && <>
                   <label>Quantity
                     <input type="number" min="1" placeholder="1" value={form.qty} onChange={set("qty")} />
                   </label>

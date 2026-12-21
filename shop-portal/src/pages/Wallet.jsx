@@ -2,6 +2,7 @@ import { useState } from "react";
 import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 import TablePager from "../components/TablePager";
+import { checkoutLook } from "../razorpay";
 import { formatMoney, useWallet } from "../WalletContext";
 import "../wallet.css";
 import "../datatable.css";
@@ -60,10 +61,10 @@ export default function Wallet() {
         });
       }
       const checkout = new window.Razorpay({
+        ...checkoutLook("Shop wallet top-up"),
         key: data.key_id, amount: data.amount, currency: data.currency,
-        name: "Star Offset Printing", description: "Shop wallet top-up", order_id: data.razorpay_order_id,
+        order_id: data.razorpay_order_id,
         prefill: { name: data.shop_name, email: data.email, contact: data.phone },
-        theme: { color: "#15803d" },
         handler: async (response) => {
           try {
             await api.post("/shop/wallet/topup/verify/", response);

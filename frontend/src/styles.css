@@ -226,7 +226,7 @@ table.mini { margin-top:8px; background:#fff; } table.mini th, table.mini td { f
 .dash-list { list-style:none; margin:0; padding:0; }
 .dash-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f0f0f0; font-size:14px; }
 .dash-list li:last-child { border-bottom:0; }
-.dash-link { color:inherit; text-decoration:none; } .dash-link:hover strong { text-decoration:underline; } .dash-link span { color:#4b5563; margin-left:6px; }
+.dash-link { color:inherit; text-decoration:none; display:flex; align-items:baseline; gap:16px; min-width:0; } .dash-link:hover strong { text-decoration:underline; } .dash-link strong { flex-shrink:0; min-width:64px; } .dash-link span { color:#4b5563; margin-left:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dash-dot { width:10px; height:10px; border-radius:50%; background:#9ca3af; display:inline-block; }
 .dash-dot.pending { background:#f59e0b; } .dash-dot.progress { background:#3b82f6; } .dash-dot.completed { background:#22c55e; }
 .dash-dot.delivered { background:#6b7280; } .dash-dot.overdue { background:var(--red); }

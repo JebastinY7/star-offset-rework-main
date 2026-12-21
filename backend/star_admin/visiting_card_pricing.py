@@ -1,9 +1,11 @@
 """Visiting-card rates shared by the ERP and Shop Portal.
 
-Digital rates use the supplied per-card GSM/quantity table and digital lamination
-surcharges. Offset rates use fixed 500/1000-card job prices; the Job count
-multiplies that fixed job price. Digital and Offset base rates are intentionally
-kept as separate branches so future rate changes do not require a schema change.
+Digital rates use the supplied quantity table per 30-card sheet, without GSM or
+size selection. Ordered card quantities are rounded up to complete sheets, and
+the sheet count selects the digital quantity slab. Digital lamination surcharges
+are also charged per sheet. Offset rates use fixed 500/1000-card job prices; the
+Job count multiplies that fixed job price. Digital and Offset base rates are
+intentionally kept as separate branches.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -18,6 +20,13 @@ DIGITAL_LAMINATION_RATES = {
     "Double Side (Glossy)": Decimal("20"), "Single Side (3D)": Decimal("15"),
     "Double Side (3D)": Decimal("30"), "Single Side (Matt)": Decimal("12"),
     "Double Side (Matt)": Decimal("24"),
+}
+
+# Digital Visiting Card rates: each entry is (single-side, double-side) per card.
+# The supplied digital price sheet has one common rate table; GSM and size are not selected.
+DIGITAL_RATES = {
+    "shop": [(20, 32), (20, 30), (19, 28), (19, 26), (18, 26), (18, 26), (18, 26)],
+    "customer": [(32, 62), (30, 58), (28, 54), (26, 50), (24, 46), (22, 42), (20, 38)],
 }
 
 # Offset price is for one complete job of 500 or 1000 cards, not a per-card rate.
@@ -95,7 +104,7 @@ def size_group(size):
 
 def quantity_slab_index(qty):
     q = int(qty)
-    if q <= 10: return 0, "2-10"
+    if q <= 10: return 0, "1-10"
     if q <= 30: return 1, "11-30"
     if q <= 50: return 2, "31-50"
     if q <= 70: return 3, "51-70"
@@ -137,9 +146,17 @@ def calculate_visiting_card_price(*, gsm=None, size="3.5 x 2", qty, sides,
         if quantity not in (500, 1000):
             raise ValueError("Offset quantity must be 500 or 1000 cards per job.")
         allowed = OFFSET_RATES[rate_type][side_value]
-        if lamination_value not in allowed:
-            raise ValueError("Select a lamination that matches the selected print variant.")
-        one_job_price = allowed[lamination_value][quantity]
+        if lamination_value == "Without Lamination":
+            # No-lamination Offset rate is derived from the supplied Glossy
+            # rate, less the agreed fixed reduction for the selected print side.
+            glossy_key = "Single Side (Glossy)" if side_value == "single" else "Double Side (Glossy)"
+            reduction = Decimal("200") if side_value == "single" else Decimal("300")
+            one_job_price = max(Decimal("0"), allowed[glossy_key][quantity] - reduction)
+        else:
+            if lamination_value not in allowed:
+                raise ValueError("Select a lamination that matches the selected print variant.")
+            one_job_price = allowed[lamination_value][quantity]
+        one_job_price = Decimal(str(one_job_price)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         total = (one_job_price * job_count).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         per_card = (one_job_price / Decimal(quantity)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         return {
@@ -153,27 +170,33 @@ def calculate_visiting_card_price(*, gsm=None, size="3.5 x 2", qty, sides,
             "total": str(total), "estimate": str(total),
         }
 
-    gsm_value = str(gsm or "").strip().upper().replace("GSM", "").strip() + " GSM"
-    if gsm_value not in GSM_OPTIONS:
-        raise ValueError("Select a valid GSM.")
-    actual_size = _normalise_size(size)
-    if actual_size != "3.5 x 2":
-        raise ValueError("Select the visiting card size 3.5 x 2.")
+    # Digital Visiting Card pricing is sold in sheets of 30 cards.
+    # Always round up partial sheets, and use the resulting sheet count for
+    # both the quantity slab and the lamination surcharge (Option A).
     if lamination_value not in DIGITAL_LAMINATION_RATES:
         raise ValueError("Select a valid lamination option.")
-    group = size_group(actual_size)
-    table = SHOP_RATES if rate_type == "shop" else CUSTOMER_RATES
-    slab_index, slab = quantity_slab_index(quantity)
-    base_rate = Decimal(str(table[group][gsm_value][slab_index][side_index])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    lamination_rate = DIGITAL_LAMINATION_RATES[lamination_value]
-    unit_rate = (base_rate + lamination_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    total = (unit_rate * quantity * job_count).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    billable_sheets = (quantity + 29) // 30
+    slab_index, slab = quantity_slab_index(billable_sheets)
+    base_rate_per_sheet = Decimal(str(DIGITAL_RATES[rate_type][slab_index][side_index])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    lamination_rate_per_sheet = DIGITAL_LAMINATION_RATES[lamination_value]
+    sheet_rate = (base_rate_per_sheet + lamination_rate_per_sheet).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total = (sheet_rate * billable_sheets * job_count).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    # Keep unit_price as the effective per-card rate for existing BillItem,
+    # OrderItem and QuotationItem displays; the authoritative total is saved
+    # separately and remains based on complete sheets.
+    effective_card_rate = (total / Decimal(quantity)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     return {
         "available": True, "rate_type": rate_type, "method": method_value,
-        "gsm": gsm_value, "size": "3.5 x 2", "size_group": group,
-        "quantity": quantity, "quantity_slab": slab, "sides": side_value,
+        "gsm": "", "size": "",
+        "quantity": quantity, "cards_per_sheet": 30,
+        "billable_sheets": billable_sheets, "sheet_count": billable_sheets,
+        "pricing_quantity": billable_sheets, "quantity_slab": slab,
+        "quantity_slab_basis": "sheets", "sides": side_value,
         "side_name": side_name, "lamination": lamination_value, "jobs": job_count,
-        "base_unit_price": str(base_rate), "lamination_unit_price": str(lamination_rate),
-        "unit_price": str(unit_rate), "rate": str(unit_rate),
-        "job_price": str(unit_rate * quantity), "total": str(total), "estimate": str(total),
+        "base_unit_price": str(base_rate_per_sheet),
+        "lamination_unit_price": str(lamination_rate_per_sheet),
+        "sheet_unit_price": str(sheet_rate),
+        "unit_price": str(effective_card_rate), "rate": str(sheet_rate),
+        "job_price": str(sheet_rate * billable_sheets),
+        "total": str(total), "estimate": str(total),
     }

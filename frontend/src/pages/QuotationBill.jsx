@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api";
 import Icon from "../components/Icon";
 
@@ -11,6 +11,7 @@ const money = (n) => Number(n || 0).toFixed(2);
 export default function QuotationBill() {
   const { id } = useParams();
   const [sp] = useSearchParams();
+  const location = useLocation();
   const [quote, setQuote] = useState(null);
   const [err, setErr] = useState("");
 
@@ -27,7 +28,7 @@ export default function QuotationBill() {
     }
   }, [quote, sp]);
 
-  const backTo = `/quotations?page=${sp.get("page") || 1}&q=${encodeURIComponent(sp.get("q") || "")}`;
+  const backTo = location.state?.from || "/quotations";
 
   if (err) return <div className="error">{err}</div>;
   if (!quote) return <p>Loading…</p>;
