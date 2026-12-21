@@ -440,6 +440,25 @@ class Shop(models.Model):
     address = models.TextField(blank=True, default="")
     notes = models.TextField(blank=True, default="")
     portal_access = models.BooleanField(default=True)
+
+    # Optional Shop Portal workspace modules
+    module_customers = models.BooleanField(default=False)
+    module_billing = models.BooleanField(default=False)
+    module_manual_orders = models.BooleanField(default=False)
+    module_manual_quotations = models.BooleanField(default=False)
+    module_membership = models.BooleanField(default=False)
+    module_offers = models.BooleanField(default=False)
+    module_reports = models.BooleanField(default=False)
+    module_messages = models.BooleanField(default=False)
+
+    dashboard_style = models.CharField(
+        max_length=20,
+        choices=[
+            ("cinta", "Cinta Print Dashboard"),
+            ("shop", "Shop Portal Dashboard"),
+        ],
+        default="shop",
+    )
     # True while the shop is still using a temporary password the admin typed for it. The shop portal
     # makes the shop choose its own password before anything else (cleared when it does).
     must_change_password = models.BooleanField(default=False)
@@ -450,6 +469,34 @@ class Shop(models.Model):
 
     def __str__(self):
         return self.name
+
+class ShopWorkspaceRecord(models.Model):
+    """Additional manual records entered by a shop."""
+
+    TYPE_CHOICES = [
+        ("customer", "Customer"),
+        ("billing", "Billing"),
+        ("order", "Manual Order"),
+        ("quotation", "Manual Quotation"),
+        ("membership", "Membership Renewal"),
+        ("offer", "Offer"),
+    ]
+
+    shop = models.ForeignKey(
+        Shop,
+        on_delete=models.CASCADE,
+        related_name="workspace_records",
+    )
+    record_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    data = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.shop.name} - {self.record_type}"
 
 
 # The logo a shop uploads for its Shop Portal sidebar. Kept in the database (not on disk) so it survives
