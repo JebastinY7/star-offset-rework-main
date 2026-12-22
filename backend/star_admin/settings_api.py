@@ -96,7 +96,10 @@ def _row(u, seen, profiles, me_id):
 def _list(request):
     seen = dict(StaffActivity.objects.values_list("user_id", "last_seen"))
     profiles = {p.user_id: p for p in StaffProfile.objects.all()}
-    users = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).order_by("-is_superuser", "username")
+    #users = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).order_by("-is_superuser", "username")
+    users = User.objects.filter(
+        Q(is_staff=True) | Q(is_superuser=True)
+    ).exclude(username__iexact="superuser").order_by("-is_superuser", "username")
     return [_row(u, seen, profiles, request.user.id) for u in users]
 
 
