@@ -306,7 +306,13 @@ export default function Billing() {
     setSvcText(c.name); setSvcOpen(false);
     setForm((f) => ({ ...f, categoryId: id, sizeId: "", variantId: "" }));
     setLists((l) => ({ ...l, sizes: [], variants: [] }));
-    const rows = await load("/billing/sizes/", { category_id: id }, "sizes", (d) => d.sizes);
+    let rows = await load("/billing/sizes/", { category_id: id }, "sizes", (d) => d.sizes);
+    // Defensively hide legacy Bill Book sizes such as A5/2 in invoice billing.
+    if (String(c.name || "").trim().toLowerCase() === "bill book") {
+      const allowed = new Set(["a4", "a5", "a6", "legal"]);
+      rows = rows.filter((size) => allowed.has(String(size.name || "").trim().toLowerCase()));
+      setLists((l) => ({ ...l, sizes: rows }));
+    }
     if (rows.length === 1) await chooseSize(String(rows[0].id));
   };
 

@@ -154,24 +154,25 @@ def _is_formula(category_name):
 
 
 # ----------------------------------------------------------------- formulas (port of pricing.js)
-def _bill_book_print_cost(total_papers, is_legal, is_a5, is_a6):
-    """Shop Bill Book printing charge, using the same slabs for every size.
+def _bill_book_print_cost(original_paper_count, size_key):
+    """Shop Bill Book print charge based on ORIGINAL papers only.
 
-    The A4 shop printing rates apply equally to A4, A5, A6 and Legal.
-    Paper rates remain size-specific in _bill_book_price. Above 1,000 pages,
-    charges repeat additively in 1,000-page blocks (e.g. 1,500 = 1,000 + 500).
+    For quantities above a size's maximum slab, each full block and the
+    remaining quantity are priced independently (e.g. 1,300 A4 papers =
+    1,000-paper slab + 300-paper slab).
     """
-    if total_papers <= 0:
-        return 0
-
-    slabs = ((100, 100), (200, 125), (500, 150), (1000, 180))
-    full_blocks, remainder = divmod(total_papers, 1000)
-    total = full_blocks * slabs[-1][1]
+    slabs = {
+        "a4": ((199, 100), (299, 125), (500, 150), (1000, 180)),
+        "a5": ((199, 100), (299, 125), (500, 150), (1000, 180)),
+        "a6": ((199, 100), (299, 125), (500, 150), (1000, 180)),
+        "legal": ((199, 130), (299, 160), (500, 180), (1000, 200)),
+    }
+    table = slabs[size_key]
+    max_block = table[-1][0]
+    full_blocks, remainder = divmod(max(0, int(original_paper_count)), max_block)
+    total = full_blocks * table[-1][1]
     if remainder:
-        for limit, cost in slabs:
-            if remainder <= limit:
-                total += cost
-                break
+        total += next((cost for limit, cost in table if remainder <= limit), table[-1][1])
     return total
 
 def _bill_book_round_off(amount):
@@ -192,10 +193,9 @@ def _bill_book_price(qty, job, variant, size):
     size_key = "legal" if "legal" in size else "a6" if size == "a6" or size.startswith("a6 ") else "a5" if size == "a5" or size.startswith("a5 ") else "a4"
 
     total_books = qty
-    total_papers = total_books * 100
-    is_legal = size_key == "legal"
-    is_a5 = size_key == "a5"
-    is_a6 = size_key == "a6"
+    # Each book has 100 original papers. Duplicate sheets are paper-cost only;
+    # they must never increase the printing slab quantity.
+    original_paper_count = total_books * 100
 
     rates = get_paper_rates()  # typed in Settings > Paper Price
     if size_key == "legal":
@@ -210,9 +210,9 @@ def _bill_book_price(qty, job, variant, size):
         duplicate = base_duplicate / size_divisor
         design = BILL_BOOK_DESIGN_CHARGES[size_key]
 
-    paper_rate = original + duplicate if ("dupl" in variant or "50p-30p" in variant or "70p-50p" in variant) else original
-    paper_cost = js_round(total_papers * paper_rate * 100) / 100
-    print_cost = _bill_book_print_cost(total_papers, is_legal, is_a5, is_a6)
+    is_duplicate = "dupl" in variant or "50p-30p" in variant or "70p-50p" in variant
+    paper_cost = js_round((original_paper_count * original + (original_paper_count * duplicate if is_duplicate else 0)) * 100) / 100
+    print_cost = _bill_book_print_cost(original_paper_count, size_key)
     design_charge = design if total_books > 0 else 0
 
     binding_key = size_key
@@ -637,33 +637,44 @@ def shop_service_detail(request, kind, pk):
             raise Http404
         sizes = {}
         is_bill_book = "bill book" in cat.name.casefold()
-        for rule in configured:
-            size = Size.objects.filter(category=cat, name__iexact=rule.size_name).first()
-            if not size:
-                continue
-            s = sizes.setdefault(size.id, {"id": size.id, "name": size.name, "variants": {}})
-            if rule.variant_name:
-                original_variant_name = rule.variant_name.strip()
-                if is_bill_book:
-                    normalized = original_variant_name.casefold()
-                    # Only show the two duplicate-print options requested for the Shop Portal.
-                    # Keep the database variant ID/name underneath so order pricing still resolves
-                    # against the existing configured rule.
-                    # A4/A5/A5/2 use 50p-30p; LEGAL uses 70p-50p.
-                    # Both should map to the same two customer-facing choices.
-                    has_duplicate_paper = "50p-30p" in normalized or "70p-50p" in normalized
-                    is_regular_duplicate = has_duplicate_paper and "low" not in normalized and "print" in normalized
-                    is_low_duplicate = has_duplicate_paper and "low" in normalized and "print" in normalized
-                    if not (is_regular_duplicate or is_low_duplicate):
-                        continue
-                variant = Variant.objects.filter(size=size, name__iexact=original_variant_name).first()
-                if variant:
-                    display_name = variant.name
-                    if is_bill_book:
-                        display_name = "Dupl. Low Print" if "low" in original_variant_name.casefold() else "Dupl. Print"
-                    s["variants"][variant.id] = {"id": variant.id, "name": display_name, "order": variant.display_order}
+        if is_bill_book:
+            # Shop Portal Bill Book sizes are fixed. The old A5/2 code-price
+            # size is now represented as A6; never expose it as a separate option.
+            for size_order, size_name in enumerate(("A4", "A5", "A6", "LEGAL")):
+                size, _ = Size.objects.get_or_create(category=cat, name=size_name)
+                variants = []
+                for variant_order, variant_name in enumerate(("Dupl. Print", "Dupl. Low Print")):
+                    variant, _ = Variant.objects.get_or_create(
+                        size=size, name=variant_name,
+                        defaults={"display_order": variant_order},
+                    )
+                    variants.append({
+                        "id": variant.id,
+                        "name": variant_name,
+                        "order": variant.display_order,
+                    })
+                sizes[size.id] = {
+                    "id": size.id,
+                    "name": size_name,
+                    "variants": {item["id"]: item for item in variants},
+                    "order": size_order,
+                }
+        else:
+            for rule in configured:
+                size = Size.objects.filter(category=cat, name__iexact=rule.size_name).first()
+                if not size:
+                    continue
+                s = sizes.setdefault(size.id, {"id": size.id, "name": size.name, "variants": {}})
+                if rule.variant_name:
+                    original_variant_name = rule.variant_name.strip()
+                    variant = Variant.objects.filter(size=size, name__iexact=original_variant_name).first()
+                    if variant:
+                        s["variants"][variant.id] = {
+                            "id": variant.id, "name": variant.name,
+                            "order": variant.display_order,
+                        }
         size_list = []
-        for s in sorted(sizes.values(), key=lambda s: s["name"].lower()):
+        for s in sorted(sizes.values(), key=lambda s: s.get("order", 99) if is_bill_book else s["name"].lower()):
             variants = sorted(s["variants"].values(), key=lambda v: (v["order"], v["name"].lower()))
             size_list.append({"id": s["id"], "name": s["name"],
                               "variants": [{"id": v["id"], "name": v["name"]} for v in variants]})

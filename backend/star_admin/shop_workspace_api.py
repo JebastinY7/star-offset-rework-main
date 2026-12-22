@@ -538,7 +538,16 @@ def billing_lookup(request, lookup):
     p=request.query_params
     if lookup == "meta":
         return Response({"categories":list(Category.objects.values("id","name")),"digital_categories":list(DigitalCategory.objects.values("id","name")),"delivery_types":list(DeliveryType.objects.order_by("display_order","name").values("id","name"))})
-    if lookup == "sizes": return Response({"sizes":list(Size.objects.filter(category_id=p.get("category_id")).values("id","name"))})
+    if lookup == "sizes":
+        category = Category.objects.filter(pk=p.get("category_id")).first()
+        qs = Size.objects.filter(category=category) if category else Size.objects.none()
+        if category and "bill book" in (category.name or "").casefold():
+            qs = qs.filter(name__iregex=r"^(A4|A5|A6|LEGAL)$")
+            order = {"A4": 0, "A5": 1, "A6": 2, "LEGAL": 3}
+            rows = list(qs.values("id", "name"))
+            rows.sort(key=lambda row: order.get(row["name"].strip().upper(), 99))
+            return Response({"sizes": rows})
+        return Response({"sizes":list(qs.values("id","name"))})
     if lookup == "variants":
         qs=Variant.objects.filter(size_id=p.get("size_id"))
         size=Size.objects.select_related("category").filter(pk=p.get("size_id")).first()

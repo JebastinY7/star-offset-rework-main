@@ -331,12 +331,12 @@ def billing_sizes(request):
         allowed_sizes = ["A4", "A5", "A6", "LEGAL"]
         for size_name in allowed_sizes:
             Size.objects.get_or_create(category=category, name=size_name)
-        sizes = Size.objects.filter(category=category, name__in=allowed_sizes)
+        sizes = Size.objects.filter(category=category, name__iregex=r"^(A4|A5|A6|LEGAL)$")
         size_order = {name: index for index, name in enumerate(allowed_sizes)}
         return Response({
             "sizes": sorted(
                 list(sizes.values("id", "name")),
-                key=lambda item: size_order.get(item["name"].upper(), 99),
+                key=lambda item: size_order.get(item["name"].strip().upper(), 99),
             )
         })
 

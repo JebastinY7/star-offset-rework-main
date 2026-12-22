@@ -18,66 +18,69 @@ export function billBookRoundOff(amount) {
   return rounded + (10 - d);
 }
 
-const A4_TABLE = [[100,150],[200,180],[300,200],[500,250],[1000,250],[2000,500],[3000,750],[4000,1000],[5000,1250],[10000,2500]];
-const A5_TABLE = [[100,150],[200,150],[300,180],[500,200],[1000,250],[2000,250],[3000,500],[4000,500],[5000,750],[10000,1250]];
-const A6_TABLE = [[400,150],[600,150],[800,180],[1200,200],[1500,250],[4000,250],[6000,500],[8000,750],[12000,1000],[15000,1250],[40000,2500]];
-const LGL_TABLE = [[100,180],[200,200],[300,220],[500,270],[1000,300],[2000,600],[3000,900],[4000,1200],[5000,1500],[10000,3000]];
+const BILL_BOOK_PRINT_RATES = {
+  shop: {
+    a4: [[199,100],[299,125],[500,150],[1000,180]],
+    a5: [[199,100],[299,125],[500,150],[1000,180]],
+    a6: [[199,100],[299,125],[500,150],[1000,180]],
+    legal: [[199,130],[299,160],[500,180],[1000,200]],
+  },
+  customer: {
+    // Customer printing slabs are based on ORIGINAL paper quantity only.
+    // A4: 100–199 = 200; 200–1,000 = 250.
+    // A5: 100–200 = 200; 300–2,000 = 250.
+    // A6: 100–400 = 200; 401–4,000 = 250.
+    a4: [[199,200],[1000,250]],
+    a5: [[200,200],[2000,250]],
+    a6: [[400,200],[4000,250]],
+    legal: [[1000,300]],
+  },
+};
 
-export function billBookPrintCost(totalPapers, isLegal, isA5, isA6) {
-  const table = isLegal ? LGL_TABLE : isA5 ? A5_TABLE : isA6 ? A6_TABLE : A4_TABLE;
-  if (totalPapers <= 0) return 0;
-  for (const [limit, cost] of table) if (totalPapers <= limit) return cost;
-  const last = table[table.length - 1];
-  const prev = table[table.length - 2];
-  const ratePer1000 = (last[1] - prev[1]) / ((last[0] - prev[0]) / 1000);
-  const extraSteps = Math.ceil((totalPapers - last[0]) / 1000);
-  return Math.round((last[1] + extraSteps * ratePer1000) * 100) / 100;
+export function billBookPrintCost(originalPaperCount, sizeKey, customerType = "shop") {
+  const rates = BILL_BOOK_PRINT_RATES[customerType === "shop" ? "shop" : "customer"][sizeKey] || BILL_BOOK_PRINT_RATES.shop.a4;
+  if (originalPaperCount <= 0) return 0;
+  const maxBlock = rates[rates.length - 1][0];
+  const fullBlocks = Math.floor(originalPaperCount / maxBlock);
+  const remainder = originalPaperCount % maxBlock;
+  let total = fullBlocks * rates[rates.length - 1][1];
+  if (remainder) total += (rates.find(([limit]) => remainder <= limit) || rates[rates.length - 1])[1];
+  return total;
 }
 
-export function calculateBillBookPrice(qty, job, variantText, sizeText, paperRates = {}) {
-  qty = parseFloat(qty) || 0;
+export function calculateBillBookPrice(qty, job, variantText, sizeText, paperRates = {}, customerType = "shop") {
+  qty = Math.max(0, parseFloat(qty) || 0);
   job = parseFloat(job) || 1;
   variantText = (variantText || "").toLowerCase();
   sizeText = (sizeText || "").toLowerCase();
 
   const totalBooks = qty;
-  const totalPapers = totalBooks * 100;
+  const originalPaperCount = totalBooks * 100;
   const isLegal = sizeText.includes("legal");
-  const isA5 = sizeText.includes("a5");
-  const isA6 = sizeText.includes("a6");
-
-  let originalRate, duplicateRate, designChargeAmount;
+  const sizeKey = isLegal ? "legal" : sizeText.includes("a5") ? "a5" : sizeText.includes("a6") ? "a6" : "a4";
+  const isDuplicate = variantText.includes("dupl");
   const standardOriginal = Number(paperRates.standard_original ?? 0.42);
   const lowOriginal = Number(paperRates.low_original ?? 0.35);
   const duplicatePaper = Number(paperRates.duplicate ?? 0.3);
   const legalOriginal = Number(paperRates.legal_original ?? 0.6);
   const legalDuplicate = Number(paperRates.legal_duplicate ?? 0.4);
-  if (isLegal) {
-    originalRate = legalOriginal; duplicateRate = legalDuplicate; designChargeAmount = 200;
-  } else {
-    const baseOriginal = variantText.includes("low") ? lowOriginal : standardOriginal;
-    const baseDuplicate = duplicatePaper;
-    if (isA5) { originalRate = baseOriginal / 2; duplicateRate = baseDuplicate / 2; designChargeAmount = 100; }
-    else if (isA6) { originalRate = baseOriginal / 4; duplicateRate = baseDuplicate / 4; designChargeAmount = 100; }
-    else { originalRate = baseOriginal; duplicateRate = baseDuplicate; designChargeAmount = 150; }
-  }
 
-  const paperRate = variantText.includes("dupl") ? originalRate + duplicateRate : originalRate;
-  const paperCost = Math.round(totalPapers * paperRate * 100) / 100;
-  const printCost = billBookPrintCost(totalPapers, isLegal, isA5, isA6);
-  const designCharge = totalBooks > 0 ? designChargeAmount : 0;
+  const divisor = sizeKey === "a5" ? 2 : sizeKey === "a6" ? 4 : 1;
+  const originalRate = isLegal ? legalOriginal : (variantText.includes("low") ? lowOriginal : standardOriginal) / divisor;
+  const duplicateRate = isLegal ? legalDuplicate : duplicatePaper / divisor;
+  const paperCost = Math.round((originalPaperCount * originalRate + (isDuplicate ? originalPaperCount * duplicateRate : 0)) * 100) / 100;
 
-  let bindingRate;
-  if (isLegal) bindingRate = totalBooks <= 10 ? 60 : totalBooks <= 30 ? 50 : 40;
-  else if (isA5) bindingRate = totalBooks <= 10 ? 30 : totalBooks <= 30 ? 25 : 20;
-  else if (isA6) bindingRate = totalBooks <= 10 ? 20 : totalBooks <= 30 ? 15 : 12;
-  else bindingRate = totalBooks <= 10 ? 50 : totalBooks <= 30 ? 40 : 30;
-
+  const shop = customerType === "shop";
+  const designCharge = totalBooks > 0 ? (shop ? (isLegal ? 130 : 100) : (isLegal ? 200 : 150)) : 0;
+  const printCost = billBookPrintCost(originalPaperCount, sizeKey, customerType);
+  const bindingSlabs = shop ? { a4:[40,32,24], a5:[24,20,16], a6:[16,12,10], legal:[48,40,32] }
+    : { a4:[50,40,30], a5:[30,25,20], a6:[20,15,12], legal:[60,50,40] };
+  const [small, medium, large] = bindingSlabs[sizeKey];
+  const bindingRate = totalBooks <= 10 ? small : totalBooks <= 30 ? medium : large;
   const bindingCost = totalBooks * bindingRate;
   const gross = Math.round((paperCost + printCost + designCharge + bindingCost) * job * 100) / 100;
   return billBookRoundOff(gross);
 }
-
 /* ---------------- NOTICE ---------------- */
 export function calculateNoticePrice(qty, job, sizeText, variantText, paperRates = {}, customerType = "shop") {
   qty = Math.max(0, Math.floor(parseFloat(qty) || 0));
@@ -146,7 +149,7 @@ export function normalGross({ category, size, variant, qty, job, dbPrice, paperR
     gross = calculateNoticePrice(qty, job, size, variant, paperRates, customerType);
     price = gross;
   } else if (has(category, "bill book")) {
-    gross = calculateBillBookPrice(qty, job, variant, size, paperRates);
+    gross = calculateBillBookPrice(qty, job, variant, size, paperRates, customerType);
     price = gross;
   } else if (has(category, "train ticket")) {
     // Customer rates from the supplied rate card (PDF, page 4).
