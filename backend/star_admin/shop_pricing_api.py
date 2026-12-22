@@ -30,7 +30,7 @@ from .visiting_card_pricing import calculate_visiting_card_price
 from .invitation_pricing import calculate_invitation_price
 
 MAX_QTY = 1_000_000
-FORMULA_CATEGORIES = ("print out", "bill book", "notice")  # priced by formula, not only by the table
+FORMULA_CATEGORIES = ("print out", "bill book", "notice", "train ticket")  # priced by formula, not only by the table
 
 
 # ----------------------------------------------------------------- small helpers
@@ -86,6 +86,31 @@ DESIGNING_SHOP_RATES = {
         "single-double": Decimal("150"),
         "multi-single": Decimal("100"),
         "multi-double": Decimal("200"),
+    },
+}
+
+# Approved Designing customer rate card. The 10% discount is applied through
+# the existing active-member discount path (cs_discount) in billing preview.
+DESIGNING_CUSTOMER_RATES = {
+    "minimum-basic": {
+        "single-single": Decimal("50"), "single-double": Decimal("100"),
+        "multi-single": Decimal("75"), "multi-double": Decimal("150"),
+    },
+    "minimum": {
+        "single-single": Decimal("100"), "single-double": Decimal("200"),
+        "multi-single": Decimal("150"), "multi-double": Decimal("300"),
+    },
+    "a4-notice": {
+        "single-single": Decimal("150"), "single-double": Decimal("300"),
+        "multi-single": Decimal("200"), "multi-double": Decimal("400"),
+    },
+    "visiting-card": {
+        "single-single": Decimal("100"), "single-double": Decimal("200"),
+        "multi-single": Decimal("100"), "multi-double": Decimal("200"),
+    },
+    "bit-notice": {
+        "single-single": Decimal("100"), "single-double": Decimal("200"),
+        "multi-single": Decimal("150"), "multi-double": Decimal("300"),
     },
 }
 
@@ -200,22 +225,74 @@ def _bill_book_price(qty, job, variant, size):
 
 
 def _notice_price(qty, job, size, variant):
+    """Single-colour Notice shop rate card.
+
+    Quantity is split into full 1,000-copy blocks plus one remainder slab.
+    Paper is charged per copy in each block; print/master are charged per
+    block; design is charged once for the complete job.
+    """
     size, variant = size.lower(), variant.lower()
     is_legal = "legal" in size or "lgl" in size
     is_a5 = "a5" in size
-    rates = get_paper_rates()  # Notice paper = the original paper price (A5 = half)
-    paper_rate = rates["legal_original"] if is_legal else rates["standard_original"] / 2 if is_a5 else rates["standard_original"]
-    paper_cost = js_round(qty * paper_rate * 100) / 100
-    design = (200 if is_legal else 100 if is_a5 else 150) if qty > 0 else 0
+    rates = get_paper_rates()  # Preserve the configured dynamic paper rates.
+    paper_rate = (rates["legal_original"] if is_legal else
+                  rates["standard_original"] / 2 if is_a5 else
+                  rates["standard_original"])
 
-    def slab(q):
-        return 0 if q <= 0 else 150 if q <= 100 else 180 if q <= 200 else 200 if q < 500 else 250
+    # (upper bound, single print, double print, master, design)
+    slabs = [
+        (100, 70, 140, 25, 90),
+        (200, 90, 180, 25, 90),
+        (300, 110, 220, 25, 90),
+        (400, 125, 250, 25, 90),
+        (500, 140, 280, 25, 90),
+        (1000, 160, 320, 25, 90),
+    ]
+    if is_a5:
+        slabs = [
+            (100, 35, 70, 25, 90),
+            (200, 45, 90, 25, 90),
+            (300, 55, 110, 25, 90),
+            (400, 62.5, 125, 25, 90),
+            (500, 70, 140, 25, 90),
+            (1000, 80, 160, 25, 90),
+        ]
+    elif is_legal:
+        slabs = [
+            (100, 80, 160, 25, 90),
+            (200, 100, 200, 25, 90),
+            (300, 120, 240, 25, 90),
+            (400, 135, 270, 25, 90),
+            (500, 150, 300, 25, 90),
+            (1000, 170, 340, 25, 90),
+        ]
 
-    print_cost = (qty // 1000) * 250 + slab(qty % 1000)
-    if "double" in variant:
-        print_cost *= 2
-        design *= 2
-    return js_round((paper_cost + design + print_cost) * job * 100) / 100
+    if qty <= 0:
+        return 0
+    double = "double" in variant
+    remaining = int(qty)
+    total = 0.0
+    design_added = False
+
+    # Each full 1,000-copy block uses the 501-1,000 slab.
+    full_blocks, remaining = divmod(remaining, 1000)
+    for _ in range(full_blocks):
+        print_rate = slabs[-1][2] if double else slabs[-1][1]
+        master = 35 if double else 25
+        total += 1000 * paper_rate + print_rate + master
+        if not design_added:
+            total += 180 if double else 90
+            design_added = True
+
+    if remaining:
+        slab = next(row for row in slabs if remaining <= row[0])
+        print_rate = slab[2] if double else slab[1]
+        master = 35 if double else 25
+        total += remaining * paper_rate + print_rate + master
+        if not design_added:
+            total += 180 if double else 90
+
+    return js_round(total * job * 100) / 100
 
 
 def _printing_rate_card_total(category, size, variant, qty):
@@ -364,6 +441,30 @@ def _printing_rate_card_total(category, size, variant, qty):
     return 0
 
 
+# DTP shop rates from the supplied Shop price sheet. Customer rates and
+# customer discounts remain in pricing.code_prices.PRICE_RULES unchanged.
+_DTP_SHOP_RATES = {
+    "ms office word english": ((1, 9, 19), (10, 49, 17), (50, None, 15)),
+    "ms office word tamil": ((1, 9, 30), (10, 49, 28), (50, None, 24)),
+    "ms office word maths": ((1, 9, 30), (10, 49, 28), (50, None, 24)),
+    "ms office word malayalam": ((1, 9, 34), (10, 49, 32), (50, None, 28)),
+    "powerpoint english": ((1, 19, 12), (20, None, 9)),
+    "powerpoint tamil": ((1, 19, 14), (20, None, 12)),
+    "a4 column setting": ((1, None, 37),),
+}
+
+
+def _dtp_shop_unit_rate(size, qty):
+    key = " ".join((size or "").casefold().split())
+    slabs = _DTP_SHOP_RATES.get(key)
+    if not slabs:
+        return None
+    for minimum, maximum, rate in slabs:
+        if qty >= minimum and (maximum is None or qty <= maximum):
+            return rate
+    return None
+
+
 def _normal_gross(category, size, variant, qty, db_price, job=1):
     rate_card_total = _printing_rate_card_total(category, size, variant, qty)
     if rate_card_total is not None:
@@ -376,12 +477,14 @@ def _normal_gross(category, size, variant, qty, db_price, job=1):
     if has(category, "bill book"):
         return _bill_book_price(qty, job, variant, size)
     if has(category, "train ticket"):
+        # Shop rate card (PDF, page 4): first traveller ₹30/₹50/₹75,
+        # each additional traveller ₹15 for all three ticket types.
         if has(size, "minimum"):
-            return 50 + (qty - 1) * 20
+            return 30 + (qty - 1) * 15
         if has(size, "thakkal"):
-            return 75 + (qty - 1) * 20
+            return 50 + (qty - 1) * 15
         if has(size, "premium"):
-            return 100 + (qty - 1) * 20
+            return 75 + (qty - 1) * 15
         return 0
     if has(category, "online application"):
         if has(size, "patta") or has(size, "chitta") or has(size, "ec"):
@@ -442,11 +545,25 @@ def _normal_services():
             continue
         sizes.setdefault(category.id, set()).add(size.id)
         if rule.price and rule.price > 0:
-            # Xerox/Print rules are already final shop rates; applying the
-            # stored generic shop discount here would understate the card price.
-            if "xerox" in category.name.casefold():
-                shop_price = float(rule.price)
+            special_shop_price = _shop_service_unit_rate(
+                category.name, rule.size_name, rule.variant_name or "", rule.min_qty
+            )
+            special_category_price = _shop_special_category_rate(
+                category.name, rule.size_name, rule.variant_name or "", rule.min_qty
+            )
+            if special_category_price is not None:
+                shop_price = float(special_category_price)
+            elif special_shop_price is not None:
+                shop_price = float(special_shop_price)
+            elif "dtp" in category.name.casefold():
+                shop_price = _dtp_shop_unit_rate(rule.size_name, rule.min_qty)
+                if shop_price is None:
+                    continue
+            elif ("online application" in category.name.casefold()
+                  and any(x in rule.size_name.casefold() for x in ("patta", "chitta", "ec"))):
+                shop_price = 10.0
             else:
+                # Other service catalogue prices remain unchanged.
                 shop_price = float(rule.price)
             lowest[category.id] = min(lowest.get(category.id, shop_price), shop_price)
     out = []
@@ -589,6 +706,125 @@ def shop_service_detail(request, kind, pk):
 NO_PRICE = {"available": False, "estimate": None, "discount_percent": 0}
 
 
+
+def _shop_service_unit_rate(category, size, variant, qty):
+    """Direct shop-rate cards for Online Application, Employment and Photo only."""
+    c = (category or "").strip().casefold()
+    s = (size or "").strip().casefold()
+    v = (variant or "").strip().casefold()
+
+    if "employment" in c:
+        rates = {
+            "renewal": 20,
+            "addition add": 40,
+            "registration": 70,
+        }
+        return rates.get(v)
+
+    if c == "photo":
+        rates = {
+            ("4x6 normal print", "single page"): 10,
+            ("4x6 normal print", "bulk"): 8,
+            ("4x6 quality print", "single page"): 40,
+            ("4x6 quality print", "bulk"): 35,
+            ("quality passport", "4 piece"): 40,
+            ("quality passport", "8 piece"): 60,
+            ("quality joint photo", "4 piece (purse)"): 60,
+            ("quality joint photo", "8 piece"): 100,
+            ("a4 photo paper", "single page"): 40,
+            ("a4 photo paper", "bulk"): 35,
+            ("photo editing", "default"): 30,
+        }
+        return rates.get((s, v))
+
+    if "online application" in c:
+        if "one application" in s:
+            rates = {
+                "basic - 60": 50,
+                "standard - 80": 60,
+                "advanced - 100": 80,
+                "premium - 120": 90,
+                "high premium - 150": 120,
+                "special - 180": 140,
+            }
+            return rates.get(v)
+        if "passport application" in s:
+            return 200
+        if "patta" in s or "chitta" in s or "ec" in s:
+            # This price card has separate no-print/with-print choices, but
+            # the current catalogue only contains a single "Default" variant.
+            # Do not guess which option the shop selected.
+            if "without print" in v or "no print" in v or v == "default":
+                return 10 if qty <= 3 else 10 + (qty - 3) * 5
+            if "with print" in v or "print" in v:
+                return 15 if qty <= 3 else 15 + (qty - 3) * 5
+            return None
+        if "bill payment" in s:
+            return 20
+    return None
+
+
+
+def _shop_special_category_rate(category, size, variant, qty):
+    """Shop rates from the supplied rate cards; customer prices remain in CodePriceRule."""
+    c = (category or "").strip().casefold()
+    s = (size or "").strip().casefold()
+    v = (variant or "").strip().casefold()
+
+    if c == "normal lamination":
+        rates = {
+            ("id", "default"): 15,
+            ("full aadhar", "default"): 20,
+            ("a5", "default"): 20,
+            ("a4", "default"): 30,
+            ("legal", "default"): 35,
+            ("lgl", "default"): 35,
+            ("a3", "default"): 40,
+            ("duplicate id normal", "paper print xerox"): 25,
+            ("duplicate id normal", "photo print"): 30,
+            ("licence method", "single"): 45,
+            ("licence method", "bulk"): 40,
+            ("pasting type id", "min. 10 piece"): 40,
+        }
+        return rates.get((s, v))
+
+    if c == "vazhthu madal":
+        rates = {
+            ("normal", "glossy"): 350, ("normal", "matte"): 400,
+            ("normal", "g.m"): 450, ("normal", "3d"): 500,
+            ('1/2" frame', "glossy"): 400, ('1/2" frame', "matte"): 450,
+            ('1/2" frame', "g.m"): 500, ('1/2" frame', "3d"): 550,
+            ('1" frame', "glossy"): 450, ('1" frame', "matte"): 500,
+            ('1" frame', "g.m"): 550, ('1" frame', "3d"): 600,
+        }
+        return rates.get((s, v))
+
+    if c == "poster":
+        rates = {
+            ("a3", "single color"): 500,
+            ("15x20", "single color"): 650,
+            ("20x30", "single color"): 850,
+            ("20x30", "multi color"): 1150,
+            ("30x40", "single color"): 1100,
+            ("30x40", "multi color"): 1400,
+        }
+        return rates.get((s, v))
+
+    if c == "book binding":
+        rates = {
+            ("normal binding", "default"): 40,
+            ("soft", "default"): 45,
+            ("side folding type", "default"): 60,
+            ("diary binding", "default"): 225,
+            ("diary method binding", "default"): 150,
+            ("bill book binding", "default"): 35,
+            ("pad binding", "default"): 10,
+            ("stitch binding per book", "default"): 300 if qty < 20 else 250,
+        }
+        return rates.get((s, v))
+    return None
+
+
 def estimate_for(p):
     """Shop price for one cart line. p = {kind, qty, ...ids}. Always returns the NO_PRICE shape or a price."""
     qty = _qty(p)
@@ -610,8 +846,28 @@ def estimate_for(p):
         cid = _int(p, "service_id")
         category_obj = Category.objects.filter(pk=cid).first()
         if _is_designing_category(category_obj):
-            size_key = str(p.get("size_id") or "")
-            variant_key = str(p.get("variant_id") or "")
+            size_value = str(p.get("size_id") or "")
+            variant_value = str(p.get("variant_id") or "")
+            size_key = size_value
+            variant_key = variant_value
+            # Admin billing passes database IDs; Shop Portal's dedicated
+            # Designing selector passes stable slug IDs. Support both.
+            size_obj = Size.objects.filter(pk=size_value, category=category_obj).first()
+            if size_obj:
+                size_key = {
+                    "minimum - basic": "minimum-basic",
+                    "minimum-basic": "minimum-basic",
+                    "minimum": "minimum",
+                    "a4 notice": "a4-notice",
+                    "visiting card": "visiting-card",
+                    "bit notice": "bit-notice",
+                }.get(size_obj.name.strip().casefold(), size_value)
+            variant_obj = Variant.objects.filter(pk=variant_value, size=size_obj).first() if size_obj else None
+            if variant_obj:
+                variant_text = variant_obj.name.strip().casefold()
+                color = "multi" if "multi" in variant_text else "single"
+                side = "double" if "double" in variant_text else "single"
+                variant_key = f"{color}-{side}"
             rate = DESIGNING_SHOP_RATES.get(size_key, {}).get(variant_key)
             if rate is None:
                 return NO_PRICE
@@ -643,6 +899,39 @@ def estimate_for(p):
         db_price = float(rule.price or 0) if rule else 0.0
         if db_price <= 0 and not formula_priced:
             return NO_PRICE
+
+        special_shop_rate = _shop_service_unit_rate(category, size, variant, qty)
+        if special_shop_rate is not None:
+            is_patta_application = (
+                "online application" in category
+                and any(x in size for x in ("patta", "chitta", "ec"))
+            )
+            total = (Decimal(str(special_shop_rate)) if is_patta_application
+                     else Decimal(str(special_shop_rate)) * Decimal(qty))
+            unit_rate = (total / Decimal(qty)) if qty else Decimal("0")
+            return {"available": True, "estimate": custom_round(total),
+                    "discount_percent": 0, "unit_rate": str(unit_rate), "quantity": qty}
+
+        special_shop_rate = _shop_special_category_rate(
+            category_obj.name, size_obj.name, variant_obj.name, qty
+        )
+        if special_shop_rate is not None:
+            if "poster" in category:
+                total = Decimal(str(special_shop_rate))
+                unit_rate = total / Decimal(qty)
+            else:
+                total = Decimal(str(special_shop_rate)) * Decimal(qty)
+                unit_rate = Decimal(str(special_shop_rate))
+            return {"available": True, "estimate": custom_round(total),
+                    "discount_percent": 0, "unit_rate": str(unit_rate), "quantity": qty}
+
+        if "dtp" in category:
+            dtp_rate = _dtp_shop_unit_rate(size, qty)
+            if dtp_rate is None:
+                return NO_PRICE
+            total = Decimal(str(dtp_rate)) * Decimal(qty)
+            return {"available": True, "estimate": custom_round(total),
+                    "discount_percent": 0, "unit_rate": str(dtp_rate), "quantity": qty}
 
         gross = _normal_gross(category, size, variant, qty, db_price)
         if gross <= 0:

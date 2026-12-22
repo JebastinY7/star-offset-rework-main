@@ -2419,9 +2419,13 @@ def get_variants(request):
             result.append({"id": variant.id, "name": label})
         return JsonResponse({"variants": result})
 
-    variants = Variant.objects.filter(
-        size=size
-    ).order_by("display_order", "name")
+    variants = Variant.objects.filter(size=size)
+    # Sticker sizes (A4/A3 Sticker) offer only the "Sticker" variant.
+    if "sticker" in size.name.casefold():
+        stickers = variants.filter(name__iexact="Sticker")
+        if stickers.exists():
+            variants = stickers
+    variants = variants.order_by("display_order", "name")
 
     return JsonResponse({
         "variants": [{"id": item.id, "name": item.name} for item in variants]

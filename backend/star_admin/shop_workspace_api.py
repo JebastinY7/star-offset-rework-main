@@ -19,6 +19,8 @@ from pricing.models import (Category, Size, Variant, DigitalCategory, DigitalGSM
 from .models import Setting, ShopWorkspaceRecord
 from .shop_portal_api import IsShopUser
 from .shop_pricing_api import estimate_for, _printing_rate_card_total
+from pricing.code_prices import get_price_rule as get_code_price_rule, get_latest_price_rule
+from .paper_prices import get_paper_rates
 from .visiting_card_pricing import calculate_visiting_card_price
 from .invitation_pricing import calculate_invitation_price
 
@@ -541,6 +543,8 @@ def billing_lookup(request, lookup):
         qs=Variant.objects.filter(size_id=p.get("size_id"))
         size=Size.objects.select_related("category").filter(pk=p.get("size_id")).first()
         if size and "bill book" in size.category.name.lower(): qs=qs.filter(name__iregex=r"^dupl\.?\s*(low\s*)?print$")
+        # Sticker sizes (A4/A3 Sticker) offer only the "Sticker" variant.
+        if size and "sticker" in size.name.lower() and qs.filter(name__iexact="Sticker").exists(): qs=qs.filter(name__iexact="Sticker")
         return Response({"variants":list(qs.order_by("display_order","name").values("id","name"))})
     if lookup == "digital-gsm": return Response({"gsms":list(DigitalGSM.objects.filter(category_id=p.get("category_id")).values("id","name"))})
     if lookup == "digital-products": return Response({"products":list(DigitalProduct.objects.filter(gsm_id=p.get("gsm_id")).distinct().values("id","name"))})
@@ -550,16 +554,35 @@ def billing_lookup(request, lookup):
         except ValueError: qty=0
         cat=Category.objects.filter(pk=p.get("category_id")).first(); size=Size.objects.filter(pk=p.get("size_id"),category=cat).first() if cat else None; var=Variant.objects.filter(pk=p.get("variant_id"),size=size).first() if size else None
         if not (cat and size and var and qty>0): return Response({"price":0,"shop_discount":0,"cs_discount":0,"shop_available":False,"shop_total":None,"shop_rate":0})
+        # Customer/member rates come from the same code-managed quantity slab
+        # as the main billing API. Shop rates are calculated separately below.
+        rule=get_code_price_rule(cat.name,size.name,var.name,qty)
+        latest=rule or get_latest_price_rule(cat.name,size.name,var.name)
+        customer_rate=float(rule.price or 0) if rule else 0
         estimate=estimate_for({"kind":"normal","service_id":cat.id,"size_id":size.id,"variant_id":var.id,"qty":qty})
         card_total=_printing_rate_card_total(cat.name,size.name,var.name,qty)
         rate=(float(card_total)/qty if card_total is not None and qty else (float(estimate.get("estimate") or 0)/qty if estimate.get("available") and qty else 0))
-        return Response({"price":0,"shop_discount":0,"cs_discount":0,"shop_available":bool(estimate.get("available")),"shop_total":estimate.get("estimate"),"shop_rate":rate,"notes":""})
+        return Response({
+            "price":customer_rate,
+            "shop_discount":float(latest.shop_discount or 0) if latest else 0,
+            "cs_discount":float(latest.cs_discount or 0) if latest else 0,
+            "paper_rates":get_paper_rates(),
+            "shop_available":bool(estimate.get("available")),
+            "shop_total":estimate.get("estimate"),
+            "shop_rate":rate,
+            "notes":(rule.notes or "") if rule else "",
+        })
     if lookup == "digital-price":
         try: qty=int(p.get("qty") or 0)
         except ValueError: qty=0
         row=DigitalPrice.objects.filter(lamination_id=p.get("lamination_id"),side=p.get("side"),delivery_type_id=p.get("delivery_type"),min_qty__lte=qty).filter(Q(max_qty__gte=qty)|Q(max_qty__isnull=True)).order_by("-min_qty").first()
         if not row: return Response({"success":False})
-        return Response({"success":True,"shop_rate":float(row.shop_rate),"customer_rate":float(row.shop_rate),"customer_discount":0})
+        return Response({
+            "success": True,
+            "shop_rate": float(row.shop_rate),
+            "customer_rate": float(row.customer_rate),
+            "customer_discount": float(row.customer_discount),
+        })
     if lookup == "visiting-card-price":
         try: return Response(calculate_visiting_card_price(gsm=p.get("gsm"),size=p.get("size"),qty=p.get("qty"),sides=p.get("sides","single"),price_type="shop",method=p.get("method"),lamination=p.get("lamination","Without Lamination"),jobs=p.get("jobs",1)))
         except ValueError as exc: return Response({"available":False,"error":str(exc)},status=400)

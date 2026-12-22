@@ -87,7 +87,7 @@ export default function Billing() {
   const focusService = () => setTimeout(() => svcRef.current?.focus(), 60);
 
   const custType = customerTypeOf(customer);
-  const priceType = "shop"; // all workspace line items use the configured shop-facing catalogue rates
+  const priceType = custType; // select shop/customer/member rates from the selected customer category
   const totals = useMemo(
     () => computeTotals({ items, previousDue: customer?.due_amount, oldDuePay, extraDiscount, paidInput }),
     [items, customer, oldDuePay, extraDiscount, paidInput]
@@ -759,11 +759,11 @@ export default function Billing() {
                   )}
                 </div>
                 {form.dCategoryId && (isInvitation ? (
-                  <InvitationSetup priceType="shop" onAdd={(item) => {
+                  <InvitationSetup priceType={priceType === "shop" ? "shop" : "customer"} onAdd={(item) => {
                     setItems((rows) => [...rows, item]); setMsg(""); setNotice("Invitation added with calculated price."); resetEntry("normal"); setEntryExpanded(false);
                   }} />
                 ) : isVisitingCard ? (
-                  <VisitingCardSetup priceType="shop" onAdd={(item) => {
+                  <VisitingCardSetup priceType={priceType === "shop" ? "shop" : "customer"} onAdd={(item) => {
                     setItems((rows) => [...rows, { ...item, billingType: "visiting" }]);
                     setMsg(""); setNotice("Visiting Card added with calculated price.");
                     resetEntry("normal"); setEntryExpanded(false);

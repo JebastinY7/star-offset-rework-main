@@ -387,6 +387,12 @@ def billing_variants(request):
 
         return Response({"variants": result})
 
+    # Sticker sizes (A4/A3 Sticker) offer only the "Sticker" variant.
+    if size and "sticker" in size.name.casefold():
+        stickers = qs.filter(name__iexact="Sticker")
+        if stickers.exists():
+            qs = stickers
+
     qs = qs.order_by("display_order", "name")
     return Response({"variants": list(qs.values("id", "name"))})
 
@@ -418,6 +424,29 @@ def billing_price(request):
         # Paper price per sheet (Settings > Paper Price) - the Bill Book / Notice preview uses these
         "paper_rates": get_paper_rates(),
     }
+
+    # Designing has a dedicated customer rate card separate from its shop rate card.
+    # Customer rates are per design unit; the existing 10% cs_discount is retained
+    # for eligible active members.
+    if category.name.strip().casefold() == "designing":
+        from .shop_pricing_api import DESIGNING_CUSTOMER_RATES
+        size_name = size.name.strip().casefold()
+        size_key = {
+            "minimum - basic": "minimum-basic",
+            "minimum-basic": "minimum-basic",
+            "minimum": "minimum",
+            "a4 notice": "a4-notice",
+            "visiting card": "visiting-card",
+            "bit notice": "bit-notice",
+        }.get(size_name, size_name)
+        variant_text = variant.name.strip().casefold()
+        color = "multi" if "multi" in variant_text else "single"
+        side = "double" if "double" in variant_text else "single"
+        variant_key = f"{color}-{side}"
+        customer_rate = DESIGNING_CUSTOMER_RATES.get(size_key, {}).get(variant_key)
+        if customer_rate is not None:
+            response_data["price"] = float(customer_rate)
+            response_data["cs_discount"] = 10.0
 
     # Shop customers use the same final, no-discount rates as the Shop Portal,
     # including the client's quantity-slab print rate cards. Regular customers
