@@ -540,21 +540,33 @@ def billing_lookup(request, lookup):
         return Response({"categories":list(Category.objects.values("id","name")),"digital_categories":list(DigitalCategory.objects.values("id","name")),"delivery_types":list(DeliveryType.objects.order_by("display_order","name").values("id","name"))})
     if lookup == "sizes":
         category = Category.objects.filter(pk=p.get("category_id")).first()
-        qs = Size.objects.filter(category=category) if category else Size.objects.none()
         if category and "bill book" in (category.name or "").casefold():
-            qs = qs.filter(name__iregex=r"^(A4|A5|A6|LEGAL)$")
-            order = {"A4": 0, "A5": 1, "A6": 2, "LEGAL": 3}
-            rows = list(qs.values("id", "name"))
-            rows.sort(key=lambda row: order.get(row["name"].strip().upper(), 99))
+            # Keep the legacy A5/2 record untouched. Billing uses the canonical
+            # A6 catalogue entry, matching the Shop Portal service-detail flow.
+            rows = []
+            for size_name in ("A4", "A5", "A6", "LEGAL"):
+                size, _ = Size.objects.get_or_create(category=category, name=size_name)
+                rows.append({"id": size.id, "name": size_name})
             return Response({"sizes": rows})
-        return Response({"sizes":list(qs.values("id","name"))})
+        qs = Size.objects.filter(category=category) if category else Size.objects.none()
+        return Response({"sizes": list(qs.values("id", "name"))})
     if lookup == "variants":
-        qs=Variant.objects.filter(size_id=p.get("size_id"))
-        size=Size.objects.select_related("category").filter(pk=p.get("size_id")).first()
-        if size and "bill book" in size.category.name.lower(): qs=qs.filter(name__iregex=r"^dupl\.?\s*(low\s*)?print$")
+        size = Size.objects.select_related("category").filter(pk=p.get("size_id")).first()
+        if size and "bill book" in (size.category.name or "").casefold():
+            rows = []
+            for order, name in enumerate(("Dupl. Print", "Dupl. Low Print")):
+                variant, _ = Variant.objects.get_or_create(
+                    size=size,
+                    name=name,
+                    defaults={"display_order": order},
+                )
+                rows.append({"id": variant.id, "name": name})
+            return Response({"variants": rows})
+        qs = Variant.objects.filter(size_id=p.get("size_id"))
         # Sticker sizes (A4/A3 Sticker) offer only the "Sticker" variant.
-        if size and "sticker" in size.name.lower() and qs.filter(name__iexact="Sticker").exists(): qs=qs.filter(name__iexact="Sticker")
-        return Response({"variants":list(qs.order_by("display_order","name").values("id","name"))})
+        if size and "sticker" in size.name.lower() and qs.filter(name__iexact="Sticker").exists():
+            qs = qs.filter(name__iexact="Sticker")
+        return Response({"variants": list(qs.order_by("display_order", "name").values("id", "name"))})
     if lookup == "digital-gsm": return Response({"gsms":list(DigitalGSM.objects.filter(category_id=p.get("category_id")).values("id","name"))})
     if lookup == "digital-products": return Response({"products":list(DigitalProduct.objects.filter(gsm_id=p.get("gsm_id")).distinct().values("id","name"))})
     if lookup == "digital-laminations": return Response({"laminations":list(DigitalLamination.objects.filter(product_id=p.get("product_id")).distinct().values("id","name"))})
