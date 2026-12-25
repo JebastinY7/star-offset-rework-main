@@ -1,11 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../../workspaceApi";
-import Icon from "../components/Icon";
 import { useAuth } from "../../AuthContext";
+import "./invoiceBill.css";
 
 const fmtDate = (d) => (d ? d.split("-").reverse().join("-") : "");
 const n = (v) => Number(v || 0);
+const money = (v) => n(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rupees = (v) => `₹ ${money(v)}`;
+
+// 125050 -> "One Lakh Twenty Five Thousand Fifty" (Indian numbering)
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+function words(num) {
+  if (num < 20) return ONES[num];
+  if (num < 100) return `${TENS[Math.floor(num / 10)]} ${ONES[num % 10]}`.trim();
+  for (const [size, label] of [[10000000, "Crore"], [100000, "Lakh"], [1000, "Thousand"], [100, "Hundred"]]) {
+    if (num >= size) return `${words(Math.floor(num / size))} ${label} ${words(num % size)}`.trim();
+  }
+  return "";
+}
+function amountInWords(v) {
+  const paise = Math.round(n(v) * 100);
+  const r = Math.floor(paise / 100);
+  const p = paise % 100;
+  return `Rupees ${words(r) || "Zero"}${p ? ` and ${words(p)} Paise` : ""} Only`;
+}
 
 export default function Invoice() {
   const { id } = useParams();
@@ -24,7 +44,11 @@ export default function Invoice() {
   useEffect(() => {
     if (bill && sp.get("print") && !printed.current) {
       printed.current = true;
-      setTimeout(() => window.print(), 400);
+      // let the logo finish loading so it is not missing from the printout
+      setTimeout(() => {
+        const logo = document.querySelector(".bill-logo");
+        Promise.resolve(logo?.decode?.()).catch(() => {}).then(() => window.print());
+      }, 400);
     }
   }, [bill, sp]);
 
@@ -32,82 +56,110 @@ export default function Invoice() {
   if (!bill) return <p>Loading…</p>;
   const b = bill;
 
+  const c = b.customer;
+  const status = { paid: "PAID", partial: "PARTLY PAID", due: "DUE" }[b.payment_status] || String(b.payment_status || "").toUpperCase();
+  const showMode = b.payment_mode && b.payment_mode !== "credit" && (n(b.paid_amount) > 0 || n(b.old_due_paid) > 0);
+  const hasAdjustment = n(b.discount) > 0 || n(b.extra_charge_total) > 0;
+  const hasDiscount = b.items.some((i) => n(i.discount) > 0);
+  const hasExtra = b.items.some((i) => n(i.extraCharge) > 0);
+  const row = (label, value, cls) => <div className={cls}><dt>{label}</dt><dd>{value}</dd></div>;
+
   return (
-    <div className="invoice-card">
-      <div className="invoice-top"><h4>INVOICE / CASH BILL</h4></div>
+    <div className="bill-page">
+      <div className="bill-sheet">
+        <header className="bill-head">
+          <div className="bill-shop">
+            {shop?.logo_url ? <img src={shop.logo_url} alt="" className="bill-logo" /> : null}
+            <div>
+              <h1>{shop?.name || "Your Shop"}</h1>
+              {shop?.address && <p className="bill-address">{shop.address}</p>}
+              {shop?.phone && <p>Phone: {shop.phone}</p>}
+              {shop?.email && <p>Email: {shop.email}</p>}
+              {shop?.gst_number && <p><b>GSTIN: {shop.gst_number}</b></p>}
+            </div>
+          </div>
+          <div className="bill-meta">
+            <h2>INVOICE / CASH BILL</h2>
+            <dl>
+              <dt>Bill No</dt><dd>{b.bill_no}</dd>
+              <dt>Date</dt><dd>{fmtDate(b.bill_date)}</dd>
+              {showMode && <><dt>Payment</dt><dd>{{ cash: "Cash", upi: "UPI", bank: "Bank" }[b.payment_mode] || b.payment_mode}</dd></>}
+            </dl>
+          </div>
+        </header>
 
-      <div className="invoice-shop">
-        {shop?.logo_url ? <img src={shop.logo_url} alt="" className="shop-logo" /> : null}
-        <div>
-          <h1>{shop?.name || "Your Shop"}</h1>
-          <p>{shop?.address || ""}</p>
-          {shop?.gst_number && <p>GSTIN: {shop.gst_number}</p>}
-          <p><Icon name="phone" size={13} /> {shop?.phone || ""}</p>
-          <p><Icon name="mail" size={13} /> {shop?.email || ""}</p>
+        <section className="bill-party">
+          <div>
+            <p className="bill-muted">Billed to</p>
+            <b>{c.name}</b>
+            {c.address && <p className="bill-address">{c.address}</p>}
+            {c.phone && <p>Phone: {c.phone}</p>}
+          </div>
+          <span className={`bill-status ${b.payment_status}`}>{status}</span>
+        </section>
+
+        <div className="bill-scroll">
+          <table className="bill-items">
+            <thead>
+              <tr>
+                <th className="sno">S.No</th><th>Service</th><th className="num">Qty</th><th className="num">Price (₹)</th>
+                {hasDiscount && <th className="num">Discount (₹)</th>}
+                {hasExtra && <th className="num">Extra (₹)</th>}
+                <th className="num">Total (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {b.items.map((i, idx) => (
+                <tr key={i.id ?? idx}>
+                  <td className="sno">{idx + 1}</td>
+                  <td className="desc">{i.name}{i.extraPurpose && <small>Extra: {i.extraPurpose}</small>}</td>
+                  <td className="num">{i.qty}</td>
+                  <td className="num">{money(i.price)}</td>
+                  {hasDiscount && <td className="num">{n(i.discount) > 0 ? money(i.discount) : "-"}</td>}
+                  {hasExtra && <td className="num">{n(i.extraCharge) > 0 ? money(i.extraCharge) : "-"}</td>}
+                  <td className="num">{money(i.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
 
-      <div className="invoice-header">
-        <div><p><b>Bill No:</b> {b.bill_no}</p><p><b>Date:</b> {fmtDate(b.bill_date)}</p></div>
-        <div><p><b>Name:</b> {b.customer.name}</p><p><b>Phone:</b> {b.customer.phone}</p></div>
-      </div>
-
-      <table className="invoice-table">
-        <thead><tr><th>S.No</th><th>Service</th><th>Qty</th><th>Price</th><th>Discount</th><th>Extra Charge</th><th>Total</th></tr></thead>
-        <tbody>
-          {b.items.map((i, idx) => (
-            <tr key={i.id}>
-              <td>{idx + 1}</td>
-              <td>{i.name}{i.extraPurpose && <><br /><small>Extra: {i.extraPurpose}</small></>}</td>
-              <td>{i.qty}</td><td>{i.price}</td>
-              <td>{i.discount > 0 ? i.discount : "-"}</td>
-              <td>{i.extraCharge > 0 ? i.extraCharge : "-"}</td>
-              <td>{i.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="summary-box">
-        {(n(b.discount) > 0 || n(b.extra_charge_total) > 0) && <div className="srow"><span>Gross Total :</span><span>₹ {b.gross_total}</span></div>}
-        {n(b.discount) > 0 && <div className="srow"><span>Discount :</span><span>₹ {b.discount}</span></div>}
-        {n(b.extra_charge_total) > 0 && <div className="srow"><span>Extra Charge :</span><span>₹ {b.extra_charge_total}</span></div>}
-        <div className="srow"><span>Net Total :</span><span>₹ {b.total_amount}</span></div>
-        <div className="srow final"><span>Final Amount :</span><span>₹ {b.final_amount}</span></div>
-
-        {n(b.current_due) > 0 && (
-          <>
-            <div className="srow"><span>Paid Amount :</span><span>₹ {b.paid_amount}</span></div>
-            <div className="srow"><span>Due Amount (This Bill) :</span><span>₹ {b.current_due}</span></div>
-          </>
-        )}
-        {n(b.later_paid) > 0 && <div className="srow"><span>Paid Later :</span><span>₹ {b.later_paid}</span></div>}
-        {n(b.previous_due) > 0 && <div className="srow"><span>Previous Due :</span><span>₹ {b.previous_due}</span></div>}
-        {n(b.old_due_paid) > 0 && (
-          <>
-            <div className="srow"><span>Old Due Paid :</span><span>₹ {b.old_due_paid}</span></div>
-            <div className="srow"><span>Total Paid :</span><span>₹ {(n(b.paid_amount) + n(b.old_due_paid)).toFixed(2)}</span></div>
-          </>
-        )}
-        {n(b.due_amount) > 0 && n(b.due_amount) !== n(b.current_due) && (
-          <div className="srow final"><span>Total Due :</span><span>₹ {b.due_amount}</span></div>
-        )}
-        {b.payment_mode && b.payment_mode !== "credit" && (n(b.paid_amount) > 0 || n(b.old_due_paid) > 0) && (
-          <div className="srow"><span>Payment Mode :</span><span>{{ cash: "Cash", upi: "UPI", bank: "Bank" }[b.payment_mode] || b.payment_mode}</span></div>
-        )}
-        <div className="srow"><span>Status :</span>
-          <span className={b.payment_status === "paid" ? "ok" : "bad"}>{b.payment_status.toUpperCase()}</span>
+        <div className="bill-bottom">
+          <div className="bill-notes">
+            <p className="bill-words"><span className="bill-muted">Amount in words</span><strong>{amountInWords(b.final_amount)}</strong></p>
+          </div>
+          <dl className="bill-totals">
+            {hasAdjustment && row("Gross Total", rupees(b.gross_total))}
+            {n(b.discount) > 0 && row("Discount", `- ${rupees(b.discount)}`)}
+            {n(b.extra_charge_total) > 0 && row("Extra Charge", rupees(b.extra_charge_total))}
+            {n(b.total_amount) !== n(b.final_amount) && row("Net Total", rupees(b.total_amount))}
+            {row("Grand Total", rupees(b.final_amount), "bill-grand")}
+            {row("Paid Amount", rupees(b.paid_amount))}
+            {n(b.later_paid) > 0 && row("Paid Later", rupees(b.later_paid))}
+            {row("Balance (This Bill)", rupees(b.current_due), "bill-strong")}
+            {n(b.previous_due) > 0 && row("Previous Due", rupees(b.previous_due))}
+            {n(b.old_due_paid) > 0 && (
+              <>
+                {row("Old Due Paid", rupees(b.old_due_paid))}
+                {row("Total Paid", rupees(n(b.paid_amount) + n(b.old_due_paid)))}
+              </>
+            )}
+            {n(b.due_amount) > 0 && n(b.due_amount) !== n(b.current_due) && row("Total Due", rupees(b.due_amount), "bill-outstanding")}
+          </dl>
         </div>
-      </div>
 
-      <div className="signature-box">
-        <p>Customer Signature</p>
-        <div className="sign-right">
-          <p>For <b>{shop?.name || "YOUR SHOP"}</b></p>
+        <div className="bill-sign">
+          <div><span className="line">Customer Signature</span></div>
+          <div>
+            <p>For <b>{shop?.name || "Your Shop"}</b></p>
+            <span className="line">Authorised Signatory</span>
+          </div>
         </div>
+
+        <p className="bill-thanks">Thank you for your business.</p>
       </div>
 
-      <div className="row no-print" style={{ marginTop: 16 }}>
+      <div className="bill-actions no-print">
         <Link to={sp.get("from_history") ? (location.state?.from || "/workspace/history") : "/workspace/billing"}><button>Back</button></Link>
         <Link to="/workspace/billing"><button>New Bill</button></Link>
         <button className="primary" onClick={() => window.print()}>Print</button>

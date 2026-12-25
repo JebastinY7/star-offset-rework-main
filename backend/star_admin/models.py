@@ -1,3 +1,5 @@
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.db import models
 from django.contrib.auth.models import User
 from pricing.models import Category, Size, Variant, DigitalProduct, DigitalGSM, DigitalCategory, DigitalLamination, DeliveryType
@@ -450,6 +452,7 @@ class Shop(models.Model):
     module_offers = models.BooleanField(default=False)
     module_reports = models.BooleanField(default=False)
     module_messages = models.BooleanField(default=False)
+    module_staff = models.BooleanField(default=False)  # Settings: staff logins + audit log
 
     dashboard_style = models.CharField(
         max_length=20,
@@ -748,3 +751,36 @@ class ShopOrderExpense(models.Model):
 
     class Meta:
         ordering = ["-expense_date", "-id"]
+
+
+STAFF_MODULES = ("customers", "billing", "manual_orders", "manual_quotations", "membership", "offers", "reports", "messages")
+
+
+class ShopStaff(models.Model):
+    """A shop's own employee with a separate Shop Portal login."""
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="staff_members")
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="shop_staff")
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=10, blank=True, default="")
+    permissions = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+
+@receiver(post_delete, sender=ShopStaff)
+def _delete_staff_login(sender, instance, **kwargs):
+    User.objects.filter(pk=instance.user_id).delete()
+
+
+class ShopAuditLog(models.Model):
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="audit_logs")
+    username = models.CharField(max_length=150)
+    role = models.CharField(max_length=10)
+    action = models.CharField(max_length=200)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

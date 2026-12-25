@@ -108,6 +108,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
           )}
 
           {ONLINE_NAV.map((i) => link(i))}
+          {shop?.permissions?.staff && link({ to: "/settings", label: "Settings", icon: "lock" })}
         </div>
       </nav>
 

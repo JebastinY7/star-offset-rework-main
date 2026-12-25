@@ -99,32 +99,90 @@ def _collections(shop):
     return [dict(r.data or {}) for r in rows]
 
 
-def _settled_bills(shop):
-    """All bills of the shop (newest first) with their CURRENT due position.
+# def _settled_bills(shop):
+#     """All bills of the shop (newest first) with their CURRENT due position.
 
-    Money collected later (Customers page, or "old due" on a newer bill) only lowers the
-    customer's balance. That balance is matched against the bills from the newest backwards,
-    so the oldest dues count as paid first. Stored bill data is not changed.
-    """
+#     Money collected later (Customers page, or "old due" on a newer bill) only lowers the
+#     customer's balance. That balance is matched against the bills from the newest backwards,
+#     so the oldest dues count as paid first. Stored bill data is not changed.
+#     """
+#     records = ShopWorkspaceRecord.objects.filter(shop=shop)
+#     left = {str(r.id): _money((r.data or {}).get("due_amount")) for r in records.filter(record_type="customer")}
+#     bills = [_payload(r) for r in records.filter(record_type="billing").order_by("-created_at", "-id")]
+#     for b in bills:
+#         b.setdefault("final_amount", b.get("total_amount", "0"))
+#         b.setdefault("current_due", b.get("due_amount", "0"))
+#         own = _money(b.get("current_due"))
+#         paid = _money(b.get("paid_amount"))
+#         cid = str(b.get("customer_id"))
+#         open_due = own
+#         if cid in left:
+#             open_due = max(Decimal("0"), min(own, left[cid]))
+#             b["due_amount"] = str(left[cid])  # still owed up to and including this bill
+#             left[cid] -= open_due
+#         later = own - open_due
+#         b["current_due"] = str(open_due)
+#         b["later_paid"] = str(later)
+#         b["received_amount"] = str(paid + later)
+#         b["payment_status"] = "paid" if open_due <= 0 else "partial" if paid + later > 0 else "due"
+#     return bills
+
+def _settled_bills(shop):
+    """Return bills while preserving imported historical balances."""
+
     records = ShopWorkspaceRecord.objects.filter(shop=shop)
-    left = {str(r.id): _money((r.data or {}).get("due_amount")) for r in records.filter(record_type="customer")}
-    bills = [_payload(r) for r in records.filter(record_type="billing").order_by("-created_at", "-id")]
+
+    left = {
+        str(r.id): _money((r.data or {}).get("due_amount"))
+        for r in records.filter(record_type="customer")
+    }
+
+    bills = [
+        _payload(r)
+        for r in records.filter(record_type="billing").order_by(
+            "-created_at", "-id"
+        )
+    ]
+
     for b in bills:
         b.setdefault("final_amount", b.get("total_amount", "0"))
         b.setdefault("current_due", b.get("due_amount", "0"))
+
+        # Preserve original Star Offset historical financial values.
+        if b.get("legacy_source") == "star_offset_railway":
+            b.setdefault("later_paid", "0")
+            b.setdefault(
+                "received_amount",
+                str(_money(b.get("paid_amount"))
+                    + _money(b.get("old_due_paid")))
+            )
+            continue
+
         own = _money(b.get("current_due"))
         paid = _money(b.get("paid_amount"))
         cid = str(b.get("customer_id"))
+
         open_due = own
+
         if cid in left:
-            open_due = max(Decimal("0"), min(own, left[cid]))
-            b["due_amount"] = str(left[cid])  # still owed up to and including this bill
+            open_due = max(
+                Decimal("0"),
+                min(own, left[cid])
+            )
+            b["due_amount"] = str(left[cid])
             left[cid] -= open_due
+
         later = own - open_due
+
         b["current_due"] = str(open_due)
         b["later_paid"] = str(later)
         b["received_amount"] = str(paid + later)
-        b["payment_status"] = "paid" if open_due <= 0 else "partial" if paid + later > 0 else "due"
+        b["payment_status"] = (
+            "paid" if open_due <= 0
+            else "partial" if paid + later > 0
+            else "due"
+        )
+
     return bills
 
 
@@ -353,7 +411,20 @@ def resource_detail(request, resource, pk):
         for key in ("final_amount", "current_due", "due_amount", "later_paid", "received_amount", "payment_status"):
             d[key] = current.get(key)
         d.setdefault("extra_charge_total", "0")
-        d["payments"] = ([{"receipt_no": f"SR{row.id:05d}", "amount": d.get("paid_amount", "0"), "mode": d.get("payment_mode", "cash"), "date": d.get("bill_date"), "note": "Bill payment"}] if _money(d.get("paid_amount")) > 0 else [])
+        #d["payments"] = ([{"receipt_no": f"SR{row.id:05d}", "amount": d.get("paid_amount", "0"), "mode": d.get("payment_mode", "cash"), "date": d.get("bill_date"), "note": "Bill payment"}] if _money(d.get("paid_amount")) > 0 else [])
+        if d.get("legacy_source") == "star_offset_railway":
+            d["payments"] = []
+        else:
+            d["payments"] = ([{"receipt_no": f"SR{row.id:05d}", "amount": d.get("paid_amount", "0"), "mode": d.get("payment_mode", "cash"), "date": d.get("bill_date"), "note": "Bill payment"}] if _money(d.get("paid_amount")) > 0 else [])
+            if _money(d.get("old_due_paid")) > 0:
+                d["payments"].append({"receipt_no": f"SR{row.id:05d}-D", "amount": d.get("old_due_paid"), "mode": d.get("payment_mode", "cash"), "date": d.get("bill_date"), "note": "Previous due payment"})
+            if _money(d.get("later_paid")) > 0:
+                cid = str(d.get("customer_id"))
+                dates = [x.get("date") for x in _collections(_shop(request)) if str(x.get("customer_id")) == cid]
+                dates += [b.get("bill_date") for b in _settled_bills(_shop(request))
+                        if str(b.get("customer_id")) == cid and b["id"] > row.id and _money(b.get("old_due_paid")) > 0]
+                d["payments"].append({"receipt_no": f"SR{row.id:05d}-L", "amount": d["later_paid"], "mode": "-",
+                                    "date": max((x for x in dates if x), default=d.get("bill_date")), "note": "Paid later (due collection)"})
         if _money(d.get("old_due_paid")) > 0: d["payments"].append({"receipt_no": f"SR{row.id:05d}-D", "amount": d.get("old_due_paid"), "mode": d.get("payment_mode", "cash"), "date": d.get("bill_date"), "note": "Previous due payment"})
         if _money(d.get("later_paid")) > 0:
             cid = str(d.get("customer_id"))
@@ -471,6 +542,9 @@ def order_action(request, pk, action):
     row=_records(request,"orders").filter(pk=pk).first()
     if not row: return Response({"detail":"Not found"},status=404)
     d=dict(row.data)
+    if getattr(_shop(request), "staff_member", None) and (
+            action == "cancel" or (action == "status" and (request.data.get("status") == "cancelled" or d.get("status") == "cancelled"))):
+        return Response({"error": "Only the shop owner can cancel or restore an order."}, status=403)
     if action == "status": d["status"] = request.data.get("status") or d.get("status")
     elif action == "cancel": d["status"] = "cancelled"
     elif action == "whatsapp":
@@ -751,6 +825,8 @@ def shop_offer_collection(request):
     if not _module_allowed(shop, "offers"):
         return Response({"error": "Offer access is not enabled for your shop."}, status=403)
     d = dict(request.data); action = d.get("action") or "draft"
+    if d.get("id") and getattr(shop, "staff_member", None):
+        return Response({"error": "Only the shop owner can edit a saved offer."}, status=403)
     title = str(d.get("title") or "").strip(); message = str(d.get("message") or "").strip()
     if not title or len(title) > 100: return Response({"error": "Offer title is required (maximum 100 characters)."}, status=400)
     if action == "send" and (not message or not str(d.get("shop_number") or "").strip()): return Response({"error": "Message and shop contact number are required."}, status=400)

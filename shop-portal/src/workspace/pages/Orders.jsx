@@ -249,7 +249,7 @@ export default function Orders() {
 function OrderRows({ o, user, back, expanded, onToggle, onAdvance, onMenu, whatsappEnabled, sendingWhatsApp, onSendWhatsApp }) {
   const canBill = !o.is_billed && (o.status === "completed" || o.status === "delivered");
   const left = o.status === "delivered" || o.status === "cancelled" ? null : dayDiff(o.delivery_date);
-  const hasMore = o.status === "completed" || user.is_superuser;
+  const hasMore = user.is_superuser; // the menu only holds cancel / delete
   return (
     <>
       <tr>

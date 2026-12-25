@@ -81,6 +81,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'star_admin.middleware.StaffLastSeenMiddleware',
     'star_admin.activity.ActivityLogMiddleware',
+    'star_admin.shop_audit.ShopAuditMiddleware',
     'star_admin.middleware.SubdomainMiddleware',
 ]
 

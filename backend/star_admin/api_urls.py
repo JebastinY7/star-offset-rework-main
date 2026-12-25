@@ -1,7 +1,7 @@
-from django.urls import include, path
+﻿from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import profile_api, special_price_enquiry_api, shop_whatsapp_api, shop_reports_messages_api, shop_workspace_api, reports_home_api, reports_analysis_api, directory_api, dashboard_api, activity_api, api_views, auth_api, live_api, membership_api, messages_api, notifications_api, offers_api, paper_price_api, pnl_api, push_api, reports_api, settings_api, shop_my_orders_api, shop_logo_api, shop_orders_api, shop_password_api, shop_portal_api, shop_invoice_api, shop_pricing_api, shop_profile_api, shop_recovery_api, shop_support_api, shop_requests_api, shops_api, shop_orders_admin_api, shop_payments_api, vendor_portal_api, vendor_recovery_api, vendor_support_api, vendors_admin_api, wallet_api
+from . import shop_staff_api, profile_api, special_price_enquiry_api, shop_whatsapp_api, shop_reports_messages_api, shop_workspace_api, reports_home_api, reports_analysis_api, directory_api, dashboard_api, activity_api, api_views, auth_api, live_api, membership_api, messages_api, notifications_api, offers_api, paper_price_api, pnl_api, push_api, reports_api, settings_api, shop_my_orders_api, shop_logo_api, shop_orders_api, shop_password_api, shop_portal_api, shop_invoice_api, shop_pricing_api, shop_profile_api, shop_recovery_api, shop_support_api, shop_requests_api, shops_api, shop_orders_admin_api, shop_payments_api, vendor_portal_api, vendor_recovery_api, vendor_support_api, vendors_admin_api, wallet_api
 
 router = DefaultRouter()
 router.register("customers", api_views.CustomerViewSet, basename="api-customers")
@@ -101,6 +101,9 @@ urlpatterns = [
     path("admin/shop-payments/wallets/", shop_payments_api.shop_wallets),
     # shop portal (separate React site) - see shop_portal_api.py
     path("shop/me/", shop_portal_api.shop_me),
+    path("shop/staff/", shop_staff_api.staff_list),
+    path("shop/staff/<int:pk>/", shop_staff_api.staff_detail),
+    path("shop/audit/", shop_staff_api.audit_log),
     path("shop/reports/", shop_reports_messages_api.shop_reports),
     path("shop/messages/contacts/", shop_reports_messages_api.shop_message_contacts),
     path("shop/messages/inbox/", shop_whatsapp_api.shop_whatsapp_inbox),
