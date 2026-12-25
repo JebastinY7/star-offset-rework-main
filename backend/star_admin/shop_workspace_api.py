@@ -281,7 +281,15 @@ def resource_collection(request, resource):
     rows = _settled_bills(_shop(request)) if resource == "bills" else [_payload(x) for x in _records(request, resource)]
     p = request.query_params
     q = (p.get("q") or p.get("search") or "").strip().lower()
-    if q: rows = [r for r in rows if q in str(r).lower()]
+    if q:
+        if resource == "orders":
+            rows = [
+                r for r in rows
+                if q in str(r).lower()
+                or q in f"W{r.get('legacy_id') or r.get('id')}".lower()
+            ]
+        else:
+            rows = [r for r in rows if q in str(r).lower()]
     if resource == "customers":
         cat = p.get("category")
         if cat and cat != "All": rows = [r for r in rows if r.get("category") == cat]
