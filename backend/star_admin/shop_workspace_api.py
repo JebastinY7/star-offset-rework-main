@@ -59,7 +59,15 @@ def _resource_enabled(shop, resource):
 
 
 def _records(request, resource):
-    return ShopWorkspaceRecord.objects.filter(shop=_shop(request), record_type=RESOURCE_TYPE[resource]).order_by("-created_at", "-id")
+    rows = ShopWorkspaceRecord.objects.filter(
+        shop=_shop(request),
+        record_type=RESOURCE_TYPE[resource],
+    )
+
+    if resource == "orders":
+        return rows.order_by("-data__order_date", "-created_at", "-id")
+
+    return rows.order_by("-created_at", "-id")
 
 
 def _payload(row):

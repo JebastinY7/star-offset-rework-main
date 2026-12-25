@@ -11,7 +11,8 @@ import "./orderactions.css";
 
 const PAGE_SIZE = 7; // matches OrderPagination on the server
 const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const orderCode = (id) => "W" + String(id).padStart(3, "0");
+const orderCode = (order) =>
+  "W" + String(order?.legacy_id ?? order?.id).padStart(3, "0");
 const dayDiff = (d) => Math.round((new Date(d + "T00:00:00") - new Date(new Date().toLocaleDateString("en-CA") + "T00:00:00")) / 86400000);
 const fmtShort = (d) => {
   if (!d) return "";
@@ -230,8 +231,8 @@ export default function Orders() {
       {confirm && (
         <div className="modal-bg">
           <div className="card modal" onClick={(e) => e.stopPropagation()}>
-            {confirm.type === "delete" && (<><h2>Delete Order</h2><p>Delete {orderCode(confirm.order.id)} ({confirm.order.work_name})? This cannot be undone.</p></>)}
-            {confirm.type === "cancel" && (<><h2>Cancel Order</h2><p>Are you sure you want to cancel {orderCode(confirm.order.id)} ({confirm.order.work_name})?</p></>)}
+            {confirm.type === "delete" && (<><h2>Delete Order</h2><p>Delete {orderCode(confirm.order)} ({confirm.order.work_name})? This cannot be undone.</p></>)}
+            {confirm.type === "cancel" && (<><h2>Cancel Order</h2><p>Are you sure you want to cancel {orderCode(confirm.order)} ({confirm.order.work_name})?</p></>)}
             <div className="row">
               <button disabled={busy} onClick={() => setConfirm(null)}>{confirm.type === "cancel" ? "No" : "Cancel"}</button>
               <button className={"danger"} disabled={busy} onClick={runConfirmed}>
@@ -253,7 +254,7 @@ function OrderRows({ o, user, back, expanded, onToggle, onAdvance, onMenu, whats
   return (
     <>
       <tr>
-        <td className="od-id">{orderCode(o.id)}</td>
+        <td className="od-id">{orderCode(o)}</td>
         <td><span className="od-cell-main">{o.customer.name}</span><span className="od-sub">{o.customer.phone}</span></td>
         <td><span className="od-cell-main">{o.work_name}</span><span className="od-sub">{o.items.length} {o.items.length === 1 ? "item" : "items"}</span></td>
         <td className="nowrap">{fmtShort(o.order_date)}</td>
@@ -274,14 +275,14 @@ function OrderRows({ o, user, back, expanded, onToggle, onAdvance, onMenu, whats
         </td>
         <td>
           <div className="od-actions">
-            {canBill && <Link to={`/workspace/billing/new?order_id=${o.id}`} className="bh-ico bill" data-tip="Generate bill" aria-label={`Generate bill for ${orderCode(o.id)}`}><Icon name="billing" size={16} /></Link>}
+            {canBill && <Link to={`/workspace/billing/new?order_id=${o.id}`} className="bh-ico bill" data-tip="Generate bill" aria-label={`Generate bill for ${orderCode(o)}`}><Icon name="billing" size={16} /></Link>}
             {whatsappEnabled && (o.status === "completed" || o.status === "delivered") && (
               o.whatsapp_sent_at
                 ? <span className="od-sub" title="Delivery WhatsApp sent"><Icon name="check-circle" size={15} /> Sent</span>
-                : <button type="button" className="bh-ico" data-tip="Send delivery WhatsApp" aria-label={`Send delivery WhatsApp for ${orderCode(o.id)}`} disabled={sendingWhatsApp} onClick={onSendWhatsApp}><Icon name="whatsapp" size={16} /></button>
+                : <button type="button" className="bh-ico" data-tip="Send delivery WhatsApp" aria-label={`Send delivery WhatsApp for ${orderCode(o)}`} disabled={sendingWhatsApp} onClick={onSendWhatsApp}><Icon name="whatsapp" size={16} /></button>
             )}
             <button type="button" className={`bh-ico view${expanded ? " on" : ""}`} data-tip={expanded ? "Hide details" : "View details"} aria-label={expanded ? "Hide details" : "View details"} aria-expanded={expanded} onClick={onToggle}><Icon name="eye" size={16} /></button>
-            {user.is_superuser && <Link to={`/workspace/orders/${o.id}/edit`} state={{ from: back }} className="bh-ico edit" data-tip="Edit order" aria-label={`Edit ${orderCode(o.id)}`}><Icon name="edit" size={16} /></Link>}
+            {user.is_superuser && <Link to={`/workspace/orders/${o.id}/edit`} state={{ from: back }} className="bh-ico edit" data-tip="Edit order" aria-label={`Edit ${orderCode(o)}`}><Icon name="edit" size={16} /></Link>}
             {hasMore && <button type="button" className="bh-ico more" data-tip="More actions" aria-label="More actions" aria-haspopup="menu" onClick={onMenu}><Icon name="more" size={16} /></button>}
           </div>
         </td>
