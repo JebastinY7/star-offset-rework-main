@@ -41,5 +41,5 @@ export function AuthProvider({ children }) {
     setShop((s) => (s ? { ...s, logo_url: "" } : s));
   };
 
-  return <AuthCtx.Provider value={{ shop, user: shop ? { ...shop, is_superuser: true } : null, login, logout, refresh, uploadLogo, removeLogo }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ shop, user: shop ? { ...shop, is_superuser: !shop.is_staff_member } : null, login, logout, refresh, uploadLogo, removeLogo }}>{children}</AuthCtx.Provider>;
 }

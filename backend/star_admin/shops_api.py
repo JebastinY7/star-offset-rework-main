@@ -91,7 +91,7 @@ def _row(shop):
         "module_manual_orders": shop.module_manual_orders,
         "module_manual_quotations": shop.module_manual_quotations,
         "module_membership": shop.module_membership,
-        "module_offers": shop.module_offers, "module_reports": shop.module_reports, "module_messages": shop.module_messages,
+        "module_offers": shop.module_offers, "module_reports": shop.module_reports, "module_messages": shop.module_messages, "module_staff": shop.module_staff,
         "dashboard_style": shop.dashboard_style,
         "is_active": u.is_active,
         "password_set": u.has_usable_password(),
@@ -333,6 +333,7 @@ def _create(request):
                                            module_offers=_bool(d.get("module_offers"), False),
                                            module_reports=_bool(d.get("module_reports"), False),
                                            module_messages=_bool(d.get("module_messages"), False),
+                                           module_staff=_bool(d.get("module_staff"), False),
                                            dashboard_style=(d.get("dashboard_style") if d.get("dashboard_style") in ("cinta", "shop") else "shop"),
                                            must_change_password=(mode == "temp"))
             break
@@ -392,7 +393,7 @@ def settings_shop_detail(request, pk):
 
     if "portal_access" in d:
         shop.portal_access = _bool(d.get("portal_access"), shop.portal_access)
-    for field in ("module_customers", "module_billing", "module_manual_orders", "module_manual_quotations", "module_membership", "module_offers", "module_reports", "module_messages"):
+    for field in ("module_customers", "module_billing", "module_manual_orders", "module_manual_quotations", "module_membership", "module_offers", "module_reports", "module_messages", "module_staff"):
         if field in d:
             new_value = _bool(d.get(field), getattr(shop, field))
             if field == "module_messages" and new_value and Shop.objects.filter(module_messages=True).exclude(pk=shop.pk).exists():

@@ -20,6 +20,7 @@ import ServiceDetail from "./pages/ServiceDetail";
 import PrintingServiceDetail from "./pages/PrintingServiceDetail";
 import SetPassword from "./pages/SetPassword";
 import Wallet from "./pages/Wallet";
+import ShopSettings from "./pages/Settings";
 // base styles first: the page stylesheets imported below must override them (same order as the admin app)
 import "./workspace/workspaceBase.css";
 import WorkspaceBilling from "./workspace/pages/Billing";
@@ -103,6 +104,7 @@ export default function App() {
         <Route path="/reports" element={<RequireModule module="reports"><ShopReports /></RequireModule>} />
         <Route path="/messages/:phone?" element={<RequireModule module="messages"><ShopMessages /></RequireModule>} />
         <Route path="/price-enquiries" element={<PriceEnquiries />} />
+        <Route path="/settings" element={<RequireModule module="staff"><ShopSettings /></RequireModule>} />
         <Route path="/profile" element={<ShopProfile />} />
         <Route path="/change-password" element={<ChangePassword />} />
         <Route path="/contact" element={<ContactSupport />} />

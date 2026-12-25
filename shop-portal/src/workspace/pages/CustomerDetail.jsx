@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../../AuthContext";
 import { Link, useLocation, useParams } from "react-router-dom";
 import api, { errorText } from "../../workspaceApi";
 import CustomerForm from "../components/CustomerForm";
@@ -200,6 +201,7 @@ export default function CustomerDetail() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("overview");
   const [editing, setEditing] = useState(false);
+  const { user } = useAuth();
   const [renewing, setRenewing] = useState(false);
   const [renewBusy, setRenewBusy] = useState(false);
   const [renewError, setRenewError] = useState("");
@@ -238,7 +240,7 @@ export default function CustomerDetail() {
     <div className="dash">
       <div className="row between wrap">
         {back}
-        <button className="primary" onClick={() => setEditing(true)}>Edit Customer</button>
+        {user.is_superuser && <button className="primary" onClick={() => setEditing(true)}>Edit Customer</button>}
       </div>
 
       <div>

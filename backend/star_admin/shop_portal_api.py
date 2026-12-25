@@ -34,7 +34,7 @@ from rest_framework.response import Response
 
 from .api_views import MIN_PASSWORD_LEN
 from .auth_api import (MAX_ATTEMPTS, MAX_ATTEMPTS_PER_IP, _client_ip, _count_failure, _locked_seconds, _too_many)
-from .models import LoginAttempt, Shop, ShopLogo, ShopQuotationRequest
+from .models import LoginAttempt, STAFF_MODULES, Shop, ShopLogo, ShopQuotationRequest, ShopStaff
 
 logger = logging.getLogger(__name__)
 
@@ -45,10 +45,29 @@ _DUMMY_HASH = make_password("not-a-real-password")  # keeps timing similar for u
 
 
 def _shop_of(user):
-    """The Shop of a signed-in shop account, or None (admin / staff / anonymous / not a shop)."""
+    """The Shop of a signed-in shop owner or shop staff, else None.
+
+    For staff the returned object is narrowed (in memory only) to the pages the owner allowed, and cached on
+    user.shop_profile, so existing views and permission checks work unchanged."""
     if not user or not user.is_authenticated or user.is_staff or user.is_superuser:
         return None
-    return Shop.objects.select_related("user").filter(user=user).first()
+    shop = Shop.objects.select_related("user").filter(user=user).first()
+    if shop:
+        return shop
+    member = ShopStaff.objects.select_related("shop__user", "user").filter(user=user).first()
+    if not member or not member.shop.module_staff or not member.shop.user.is_active:
+        return None
+    shop = member.shop
+    for key in STAFF_MODULES:
+        setattr(shop, f"module_{key}", getattr(shop, f"module_{key}") and key in member.permissions)
+    shop.must_change_password = False  # that flag belongs to the owner's login
+    shop.staff_member = member
+    User.shop_profile.related.set_cached_value(user, shop)
+    return shop
+
+
+OWNER_ONLY = ("/api/shop/staff/", "/api/shop/audit/")
+OWNER_WRITE = ("/api/shop/profile/", "/api/shop/logo/")
 
 
 PASSWORD_CHANGE_PATH = "/api/shop/password/change/"
@@ -66,6 +85,16 @@ class IsShopUser(BasePermission):
         if not (shop and request.user.is_active and shop.portal_access):
             self.message = "You do not have permission to perform this action."
             return False
+        path = request.path_info
+        if getattr(shop, "staff_member", None) and (
+                path.startswith(OWNER_ONLY) or (path.startswith(OWNER_WRITE) and request.method != "GET")):
+            self.message = "Only the shop owner can do this."
+            return False
+        # staff can view and create workspace records, never edit or delete them
+        if (getattr(shop, "staff_member", None) and path.startswith("/api/shop/workspace")
+                and request.method in ("PUT", "PATCH", "DELETE")):
+            self.message = "Only the shop owner can edit or delete."
+            return False
         if shop.must_change_password and request.path_info != PASSWORD_CHANGE_PATH:
             self.message = "Please choose a new password first."
             return False
@@ -79,7 +108,10 @@ def logo_url(shop):
 
 
 def shop_payload(shop):
+    member = getattr(shop, "staff_member", None)
     return {
+        "is_staff_member": bool(member),
+        "staff_name": member.name if member else "",
         "id": shop.id,
         "name": shop.name,
         "must_change_password": shop.must_change_password,
@@ -93,12 +125,13 @@ def shop_payload(shop):
             "offers": shop.module_offers,
             "reports": shop.module_reports,
             "messages": shop.module_messages,
+            "staff": shop.module_staff and not member,
         },
         "logo_url": logo_url(shop),
         "owner_name": shop.owner_name,
         "phone": shop.phone,
         "email": shop.email,
-        "username": shop.user.username,
+        "username": (member.user if member else shop.user).username,
         "gst_number": shop.gst_number,
         "address": shop.address,
     }
@@ -158,7 +191,8 @@ def shop_login(request):
 
     shop = (Shop.objects.select_related("user")
             .filter(user__username__iexact=username, user__is_staff=False, user__is_superuser=False).first())
-    user = shop.user if shop else None
+    user = shop.user if shop else User.objects.filter(
+        username__iexact=username, shop_staff__isnull=False, is_staff=False, is_superuser=False).first()
     password_ok = check_password(password, user.password if user else _DUMMY_HASH) and user is not None
 
     if not password_ok:
@@ -170,7 +204,8 @@ def shop_login(request):
     # only said after the password is right, so it reveals nothing to a guesser
     if not user.is_active:
         return Response({"error": INACTIVE}, status=403)
-    if not shop.portal_access:
+    shop = _shop_of(user)
+    if not shop or not shop.portal_access:
         return Response({"error": NO_PORTAL}, status=403)
 
     LoginAttempt.objects.filter(email=user_key).delete()

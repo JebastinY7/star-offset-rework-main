@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "../../AuthContext";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../../workspaceApi";
 import CustomerForm from "../components/CustomerForm";
@@ -41,6 +42,7 @@ export default function Billing() {
   const location = useLocation();
   const historyBack = location.state?.from || "/workspace/history"; // list view (with filters) that opened this bill for editing
   const editing = Boolean(billId);
+  const { user } = useAuth();
   const orderId = sp.get("order_id"); // "Generate Bill" on the Orders page
   const quotationId = sp.get("quotation_id"); // "Convert to Bill" on the Quotations page
 
@@ -631,6 +633,8 @@ export default function Billing() {
     : custType === "member" ? <span className="bl-tag member">Member</span>
     : customer.is_member && exp && exp < today ? <span className="bl-tag expired">Membership expired</span>
     : <span className="bl-tag">Regular</span>;
+
+  if (editing && !user.is_superuser) return <div className="error">Only the shop owner can edit bills.</div>;
 
   const showPct = preview && preview.discountPercent > 0;
   const lineDiscount = preview ? (totals.remainingOldDue > 0 ? 0 : preview.discount) : 0;

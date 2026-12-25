@@ -174,7 +174,9 @@ export default function Customers() {
                           {Number(c.due_amount) > 0 && (
                             <button type="button" className="bh-ico view" data-tip="Collect payment" aria-label={`Collect payment from ${c.name}`} onClick={() => openCollect(c)}><Icon name="card" size={16} /></button>
                           )}
-                          <button type="button" className="bh-ico edit" data-tip="Edit customer" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}><Icon name="edit" size={16} /></button>
+                          {user.is_superuser && (
+                            <button type="button" className="bh-ico edit" data-tip="Edit customer" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}><Icon name="edit" size={16} /></button>
+                          )}
                           {user.is_superuser && (
                             <button type="button" className="bh-ico delete" data-tip="Delete customer" aria-label={`Delete ${c.name}`} onClick={() => remove(c)}><Icon name="trash" size={16} /></button>
                           )}
