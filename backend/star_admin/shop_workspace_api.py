@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
+from django.db import transaction
 from django.http import HttpResponse
 import csv
 from django.utils import timezone
@@ -16,7 +17,7 @@ from rest_framework.response import Response
 
 from pricing.models import (Category, Size, Variant, DigitalCategory, DigitalGSM,
                             DigitalProduct, DigitalLamination, DeliveryType, DigitalPrice)
-from .models import Setting, ShopWorkspaceRecord
+from .models import Setting, Shop, ShopWorkspaceRecord
 from .shop_portal_api import IsShopUser
 from .shop_pricing_api import estimate_for, _printing_rate_card_total
 from pricing.code_prices import get_price_rule as get_code_price_rule, get_latest_price_rule
@@ -257,7 +258,27 @@ def _record_create(request, resource, data):
         c_row = ShopWorkspaceRecord.objects.filter(shop=_shop(request), record_type="customer", pk=customer["id"]).first()
         if c_row:
             c_row.data = {k:v for k,v in customer.items() if k not in ("id","created_at","updated_at")}; c_row.save(update_fields=["data","updated_at"])
-    row = ShopWorkspaceRecord.objects.create(shop=_shop(request), record_type=RESOURCE_TYPE[resource], data=data)
+    shop = _shop(request)
+
+    if resource == "orders" and shop.id in (3, 5):
+        with transaction.atomic():
+            shop = Shop.objects.select_for_update().get(pk=shop.id)
+
+            data["order_number"] = shop.next_manual_order_number
+            shop.next_manual_order_number += 1
+            shop.save(update_fields=["next_manual_order_number"])
+
+            row = ShopWorkspaceRecord.objects.create(
+                shop=shop,
+                record_type=RESOURCE_TYPE[resource],
+                data=data,
+            )
+    else:
+        row = ShopWorkspaceRecord.objects.create(
+            shop=shop,
+            record_type=RESOURCE_TYPE[resource],
+            data=data,
+        )
     if resource == "bills":
         if data.get("order_id"):
             order = _records(request, "orders").filter(pk=data.get("order_id")).first()
@@ -609,7 +630,9 @@ def order_action(request, pk, action):
             wa_message_id=message_id, status="sent", is_read=True,
         )
         ShopWorkspaceRecord.objects.create(shop=shop, record_type="message", data={
-            "kind": "order_delivery", "order_id": row.id, "order_no": f"W{row.id:03d}",
+            "kind": "order_delivery",
+            "order_id": row.id,
+            "order_no": f"W{d.get('order_number') or d.get('legacy_id') or row.id:03d}",
             "customer_id": d.get("customer_id"), "customer_name": customer.get("name", ""),
             "phone": phone, "template": "order_completed", "body": f"Hello {customer.get('name', 'Customer')}, your order {d.get('work_name', '')} is completed.",
             "status": "sent", "message_id": message_id, "sent_at": sent_at,

@@ -12,7 +12,9 @@ import "./orderactions.css";
 const PAGE_SIZE = 7; // matches OrderPagination on the server
 const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const orderCode = (order) =>
-  "W" + String(order?.legacy_id ?? order?.id).padStart(3, "0");
+  "W" + String(
+    order?.order_number ?? order?.legacy_id ?? order?.id
+  ).padStart(3, "0");
 const dayDiff = (d) => Math.round((new Date(d + "T00:00:00") - new Date(new Date().toLocaleDateString("en-CA") + "T00:00:00")) / 86400000);
 const fmtShort = (d) => {
   if (!d) return "";

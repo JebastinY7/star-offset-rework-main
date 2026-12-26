@@ -466,6 +466,7 @@ class Shop(models.Model):
     # makes the shop choose its own password before anything else (cleared when it does).
     must_change_password = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    next_manual_order_number = models.PositiveIntegerField(default=677)
 
     class Meta:
         ordering = ["-created_at", "-id"]
