@@ -1,6 +1,16 @@
 /* ---- dashboard ---- */
 .dash { display:flex; flex-direction:column; gap:18px; max-width:1200px; }
 .dash-hello h1 { margin:0 0 2px; } .dash-hello p { margin:0; font-size:14px; }
+/* quick actions beside the greeting */
+.dash-top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; }
+.dash-quick { display:flex; flex-wrap:wrap; gap:10px; }
+.dash-quick a { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border-radius:10px; border:1px solid #d1d5db; background:#fff; color:var(--ink); font-size:14px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.dash-quick a:hover { border-color:var(--accent); }
+.dash-quick a.primary-action { background:var(--accent); border-color:var(--accent); color:#fff; }
+.dash-quick a.primary-action:hover { background:var(--accent-dark); }
+.dash-quick a:focus-visible { outline:2px solid var(--accent-light); outline-offset:2px; }
+html[data-theme="dark"] .dash-quick a:not(.primary-action) { background:var(--surface); border-color:var(--field-line); }
+@media (max-width: 520px) { .dash-quick { width:100%; flex-direction:column; } }
 /* scoped to the dashboard (.dash-cinta-shop): styles.css also defines .dash-stats (3 columns) and can load after this file */
 .dash-cinta-shop .dash-stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; align-items:stretch; }
 .dash-stat { --tone:var(--gold); border-top:3px solid var(--tone); display:flex; align-items:center; gap:14px; background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); }

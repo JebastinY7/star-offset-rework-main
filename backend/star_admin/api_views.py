@@ -32,6 +32,7 @@ from pricing.models import (DeliveryType, DigitalCategory, DigitalGSM, DigitalLa
                             DigitalPrice, DigitalProduct, Category, PriceRule, Size, Variant)
 from pricing.code_prices import (get_price_rule as get_code_price_rule, get_latest_price_rule,
                                   get_price_rules)
+from pricing.code_prices import BILL_BOOK_MEMBER_DISCOUNT, is_bill_book
 
 from .billing_service import BillingError, save_bill_core
 from .paper_prices import get_paper_rates
@@ -424,7 +425,7 @@ def billing_price(request):
         # Paper price per sheet (Settings > Paper Price) - the Bill Book / Notice preview uses these
         "paper_rates": get_paper_rates(),
     }
-
+    
     # Designing has a dedicated customer rate card separate from its shop rate card.
     # Customer rates are per design unit; the existing 10% cs_discount is retained
     # for eligible active members.
@@ -447,6 +448,11 @@ def billing_price(request):
         if customer_rate is not None:
             response_data["price"] = float(customer_rate)
             response_data["cs_discount"] = 10.0
+
+    # Bill Book has no discount rule for its "Dupl." variants, so set it here.
+    # The billing screen applies cs_discount only to active Customer members.
+    if is_bill_book(category.name):
+        response_data["cs_discount"] = BILL_BOOK_MEMBER_DISCOUNT
 
     # Shop customers use the same final, no-discount rates as the Shop Portal,
     # including the client's quantity-slab print rate cards. Regular customers

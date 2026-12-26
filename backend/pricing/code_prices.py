@@ -672,6 +672,15 @@ def get_price_rule(category_name, size_name, variant_name, qty):
         return sorted(matching, key=lambda r: r.min_qty)[0]
     return None
 
+# Flat discount on Bill Book for active members in the Customer category.
+# Shop-category customers never get it, even when they hold a membership.
+BILL_BOOK_MEMBER_DISCOUNT = 10.0
+
+
+def is_bill_book(category_name):
+    return "bill book" in " ".join((category_name or "").split()).casefold()
+
+
 def get_latest_price_rule(category_name, size_name, variant_name):
     rules = get_price_rules(category_name, size_name, variant_name)
     return max(rules, key=lambda r: r.min_qty) if rules else None

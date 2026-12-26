@@ -88,9 +88,16 @@ export default function Dashboard() {
 
   return (
     <div className="dash dash-cinta-shop">
-      <div className="dash-hello">
-        <h1>{greeting(hour)}, {shop.name} 👋</h1>
-        <p className="muted">Here's your shop business overview for today.</p>
+      <div className="dash-top">
+        <div className="dash-hello">
+          <h1>{greeting(hour)}, {shop.name} 👋</h1>
+          <p className="muted">Here's your shop business overview for today.</p>
+        </div>
+        {(can.billing || can.orders || can.quotations) && <nav className="dash-quick" aria-label="Quick actions">
+          {can.billing && <Link to="/workspace/billing/new" className="primary-action"><Icon name="receipt" size={18} />New Bill</Link>}
+          {can.orders && <Link to="/workspace/orders/new"><Icon name="print" size={18} />New Order</Link>}
+          {can.quotations && <Link to="/workspace/quotations/new"><Icon name="quote" size={18} />New Quotation</Link>}
+        </nav>}
       </div>
 
       {!hasAnything && (

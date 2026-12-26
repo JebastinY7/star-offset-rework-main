@@ -37,6 +37,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.cache import never_cache
 from pricing.models import Category, Size, PriceRule, CategoryDiscount, Variant, DigitalCategory, DigitalPrice, DigitalGSM, DigitalProduct, DigitalLamination, DeliveryType
 from pricing.code_prices import get_price_rule as get_code_price_rule, get_latest_price_rule
+from pricing.code_prices import BILL_BOOK_MEMBER_DISCOUNT, is_bill_book
 from django.views.decorators.csrf import csrf_exempt
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib import colors
@@ -720,7 +721,18 @@ def billing_system(request):
                     item.qty,
                 )
 
-                if rule:
+                # Bill Book: active Customer members only
+                if (is_bill_book(item.category.name)
+                        and customer.category.lower() == "customer"):
+
+                    if (customer.is_member and customer.expiry_date
+                            and customer.expiry_date >= timezone.localdate()):
+                        discount = (
+                            item.total *
+                            Decimal(str(BILL_BOOK_MEMBER_DISCOUNT))
+                        ) / 100
+
+                elif rule:
 
                     # Shop discount
                     if customer.category.lower() == "shop":
@@ -2338,6 +2350,9 @@ def get_price(request):
     #         "notes": ""
     #     })
 
+    # Bill Book: flat member discount (the page applies it to members only)
+    bill_book = bool(category) and is_bill_book(category.name)
+
     if not price_rule:
 
         latest_discount_rule = get_latest_price_rule(category.name, size.name, variant.name) if category and size and variant else None
@@ -2348,9 +2363,9 @@ def get_price(request):
                 latest_discount_rule.shop_discount or 0
             ) if latest_discount_rule else 0,
 
-            "cs_discount": float(
+            "cs_discount": BILL_BOOK_MEMBER_DISCOUNT if bill_book else (float(
                 latest_discount_rule.cs_discount or 0
-            ) if latest_discount_rule else 0,
+            ) if latest_discount_rule else 0),
 
             "notes": ""
         })
@@ -2361,7 +2376,7 @@ def get_price(request):
     return JsonResponse({
         "price": float(price_rule.price or 0),
         "shop_discount": float(price_rule.shop_discount or 0),
-        "cs_discount": float(price_rule.cs_discount or 0),
+        "cs_discount": BILL_BOOK_MEMBER_DISCOUNT if bill_book else float(price_rule.cs_discount or 0),
         "notes": price_rule.notes or ""
     })
 

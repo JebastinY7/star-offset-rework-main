@@ -21,6 +21,7 @@ from .models import Setting, Shop, ShopWorkspaceRecord
 from .shop_portal_api import IsShopUser
 from .shop_pricing_api import estimate_for, _printing_rate_card_total
 from pricing.code_prices import get_price_rule as get_code_price_rule, get_latest_price_rule
+from pricing.code_prices import BILL_BOOK_MEMBER_DISCOUNT, is_bill_book
 from .paper_prices import get_paper_rates
 from .visiting_card_pricing import calculate_visiting_card_price
 from .invitation_pricing import calculate_invitation_price
@@ -760,7 +761,7 @@ def billing_lookup(request, lookup):
         return Response({
             "price":customer_rate,
             "shop_discount":float(latest.shop_discount or 0) if latest else 0,
-            "cs_discount":float(latest.cs_discount or 0) if latest else 0,
+            "cs_discount":BILL_BOOK_MEMBER_DISCOUNT if is_bill_book(cat.name) else (float(latest.cs_discount or 0) if latest else 0),
             "paper_rates":get_paper_rates(),
             "shop_available":bool(estimate.get("available")),
             "shop_total":estimate.get("estimate"),
