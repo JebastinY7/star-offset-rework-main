@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../../workspaceApi";
 import { useAuth } from "../../AuthContext";
 import CustomerForm from "../components/CustomerForm";
@@ -13,6 +13,7 @@ import InvitationSetup from "../components/InvitationSetup";
 
 // Add order  = /orders/new
 // Edit order = /orders/:orderId/edit   (admin only)
+// From quotation = /orders/new?quotation_id=  (items, discount and extra charges come from the quotation)
 // Order prices are list prices: no member / shop discounts (those are applied when the bill is made).
 
 const DRAFT_KEY = "star_order_draft";
@@ -47,6 +48,9 @@ export default function OrderForm() {
   const nav = useNavigate();
   const { user } = useAuth();
   const editing = Boolean(orderId);
+  const [sp] = useSearchParams();
+  const quotationId = editing ? null : sp.get("quotation_id"); // "Convert to Order" on a quotation
+  const [quote, setQuote] = useState(null); // source quotation's number, discount, extra charges
 
   const [meta, setMeta] = useState({ categories: [], digital_categories: [], delivery_types: [] });
   const [customer, setCustomer] = useState(null);
@@ -77,8 +81,8 @@ export default function OrderForm() {
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(editing);
-  const [draft, setDraft] = useState(() => (editing ? null : readJSON(DRAFT_KEY, null)));
+  const [loading, setLoading] = useState(editing || Boolean(quotationId));
+  const [draft, setDraft] = useState(() => (editing || quotationId ? null : readJSON(DRAFT_KEY, null)));
   const [recent, setRecent] = useState(() => readJSON(RECENT_KEY, {}));
 
   const custRef = useRef();
@@ -92,7 +96,10 @@ export default function OrderForm() {
   const focusService = () => setTimeout(() => svcRef.current?.focus(), 60);
   const backTo = location.state?.from || "/workspace/orders";
 
-  const total = useMemo(() => round2(items.reduce((s, i) => s + i.total, 0)), [items]);
+  const subtotal = useMemo(() => round2(items.reduce((s, i) => s + i.total, 0)), [items]);
+  const discount = num(quote?.discount);
+  const extraCharge = num(quote?.extra_charge);
+  const total = round2(Math.max(subtotal - discount + extraCharge, 0));
   const advanceNum = Math.min(Math.max(num(advance), 0), total);
   const due = round2(total - advanceNum);
 
@@ -116,8 +123,34 @@ export default function OrderForm() {
       setAdvMode(["upi", "bank"].includes(o.advance_mode) ? o.advance_mode : "cash");
       setAdvRef(o.advance_reference || "");
       setItems(o.items);
+      if (o.quotation_id) setQuote({ code: o.quotation_no, discount: o.discount, extra_charge: o.extra_charge });
     }).catch((e) => setMsg(errorText(e))).finally(() => setLoading(false));
   }, [orderId, editing]);
+
+  /* ---------- new order from a quotation; the customer is matched by mobile ---------- */
+  useEffect(() => {
+    if (!quotationId) return;
+    (async () => {
+      try {
+        const { data: q } = await api.get(`/quotations/${quotationId}/`);
+        if (q.is_billed || q.order_id) {
+          setMsg(q.is_billed ? "This quotation is already billed" : `This quotation is already order ${q.order_code}`);
+          return;
+        }
+        setQuote({ code: q.code, discount: q.discount, extra_charge: q.extra_charge, name: q.customer_name, phone: (q.customer_phone || "").trim() });
+        setWorkName(q.work_name || "");
+        setNotes(q.notes || "");
+        setItems(q.items);
+        const phone = (q.customer_phone || "").trim();
+        const found = phone.length >= 5
+          ? (await api.get("/customers/live-search/", { params: { q: phone } })).data.customers.find((c) => c.phone === phone)
+          : null;
+        if (found) { setCustomer(found); setCustText(`${found.name} - ${found.phone}`); }
+        else setNotice(`Select or create the customer${q.customer_name || phone ? ` (quotation was for ${[q.customer_name, phone].filter(Boolean).join(" · ")})` : ""}.`);
+      } catch (e) { setMsg(errorText(e)); }
+      finally { setLoading(false); }
+    })();
+  }, [quotationId]);
 
   /* ---------- customer search ---------- */
   const onCustInput = (v) => {
@@ -336,6 +369,7 @@ export default function OrderForm() {
       setForm({ ...emptyForm, dCategoryId: String(visitingCategory.id), qty: String(it.qty) });
       return;
     }
+    if (it.billingType === "manual") { setMsg("Custom items from a quotation can't be edited here. You can remove the item."); return; }
     if (!it.categoryId) { setMsg("This item's category no longer exists. Remove it and add it again."); return; }
     setItems((list) => list.filter((_, i) => i !== index));
     setMsg("");
@@ -403,11 +437,12 @@ export default function OrderForm() {
       customer_id: customer.id, work_name: workName.trim(), notes, status,
       order_date: orderDate, delivery_date: deliveryDate, advance_paid: advanceNum,
       advance_mode: advMode, advance_reference: advanceNum > 0 ? advRef.trim() : "", items,
+      quotation_id: quotationId || undefined,
     };
     try {
       if (editing) await api.put(`/orders/${orderId}/`, body);
       else await api.post("/orders/", body);
-      discardDraft();
+      if (!quotationId) discardDraft(); // keep any unrelated saved draft
       nav(backTo);
     } catch (e) { fail(errorText(e)); setBusy(false); }
   };
@@ -446,7 +481,7 @@ export default function OrderForm() {
       <div className="od-head">
         <div>
           <h1>{editing ? `Edit Order W${String(orderId).padStart(3, "0")}` : "Create Print Order"}</h1>
-          <p className="muted">{editing ? "Update the job, items and advance." : "Register a job, add print items and record the advance."}</p>
+          <p className="muted">{editing ? "Update the job, items and advance." : quote ? `From quotation ${quote.code}. Set the delivery date and advance, then save.` : "Register a job, add print items and record the advance."}</p>
         </div>
         <Link to={backTo}><button type="button">← Back to Orders</button></Link>
       </div>
@@ -676,7 +711,7 @@ export default function OrderForm() {
                   </tr>
                 ))}
               </tbody>
-              {items.length > 0 && <tfoot><tr><td colSpan={4} className="num">Subtotal</td><td className="num">{money(total)}</td><td /></tr></tfoot>}
+              {items.length > 0 && <tfoot><tr><td colSpan={4} className="num">Subtotal</td><td className="num">{money(subtotal)}</td><td /></tr></tfoot>}
             </table>
           </div>
         </div>
@@ -688,7 +723,9 @@ export default function OrderForm() {
         <div className="od-sec-body">
           <div className="od-pay">
             <div className="od-pay-col">
-              <div className="srow"><span>Items subtotal</span><b>{money(total)}</b></div>
+              <div className="srow"><span>Items subtotal</span><b>{money(subtotal)}</b></div>
+              {discount > 0 && <div className="srow"><span>Quotation discount</span><b>- {money(discount)}</b></div>}
+              {extraCharge > 0 && <div className="srow"><span>Extra charges</span><b>{money(extraCharge)}</b></div>}
               <div className="muted">Discounts are applied when the bill is made.</div>
               <div className="od-total-row"><span>Grand total</span><span>{money(total)}</span></div>
             </div>
@@ -731,13 +768,13 @@ export default function OrderForm() {
       <div className="od-bar">
         <span className="od-bar-msg">{msg}</span>
         <button type="button" onClick={cancel}>Cancel</button>
-        {!editing && <button type="button" disabled={busy} onClick={saveDraft}>Save Draft</button>}
+        {!editing && !quotationId && <button type="button" disabled={busy} onClick={saveDraft}>Save Draft</button>}
         <button type="button" className="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : editing ? "Update Order" : "Save Order"}</button>
       </div>
 
       {showNewCust && (
         <CustomerForm
-          initial={{}}
+          initial={quote?.phone || quote?.name ? { name: quote.name || "", phone: quote.phone || "" } : {}}
           onClose={() => setShowNewCust(false)}
           onSaved={(c) => {
             setShowNewCust(false);

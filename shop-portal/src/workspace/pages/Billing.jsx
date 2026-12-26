@@ -213,6 +213,15 @@ export default function Billing() {
           };
         }));
 
+        // discount / extra charges carried over from the order's quotation
+        if (o.quotation_id) {
+          if (num(o.discount) > 0) { setExtraDiscount(String(num(o.discount))); setShowBillDisc(true); }
+          const extra = num(o.extra_charge);
+          if (extra > 0 && lines.length) {
+            lines[0] = { ...lines[0], extraCharge: extra, extraPurpose: "Quotation extra charges", total: round2(lines[0].total + extra) };
+          }
+        }
+
         setCustomer(o.customer);
         setCustText(`${o.customer.name} - ${o.customer.phone}`);
         setItems(lines);
@@ -588,8 +597,10 @@ export default function Billing() {
     try {
       const r = editing ? await api.put(`/bills/${billId}/`, body) : await api.post("/bills/", body);
       discardDraft();
-      if (after === "new" && !editing && !orderId && !quotationId) {
+      if (after === "new" && !editing) {
         resetBill(); loadNextNo();
+        // drop ?order_id / ?quotation_id so the next bill is not linked to the one just saved
+        if (orderId || quotationId) nav("/workspace/billing/new", { replace: true });
         setNotice({ text: `Bill ${r.data.bill_no} saved.`, id: r.data.id });
         setBusy(false);
         return;
@@ -941,7 +952,7 @@ export default function Billing() {
             {editing ? (
               <button type="button" disabled={busy} onClick={() => save("view")}>Update</button>
             ) : (
-              <button type="button" disabled={busy || Boolean(orderId || quotationId)} onClick={() => save("new")}>Save & New</button>
+              <button type="button" disabled={busy} onClick={() => save("new")}>Save & New</button>
             )}
             {editing ? (
               <button type="button" onClick={cancel}>Cancel</button>

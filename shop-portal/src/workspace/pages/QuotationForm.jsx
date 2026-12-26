@@ -35,7 +35,8 @@ export default function QuotationForm() {
   const { quotationId } = useParams();
   const location = useLocation(); // { from: "/quotations?page=2&billed=no" } sent by the Quotations list
   const nav = useNavigate();
-  const { user } = useAuth();
+  const { user, shop } = useAuth();
+  const canOrder = !!shop?.permissions?.manual_orders;
   const editing = Boolean(quotationId);
 
   const [meta, setMeta] = useState({ categories: [], digital_categories: [], delivery_types: [] });
@@ -303,7 +304,7 @@ export default function QuotationForm() {
   };
 
   /* ---------- save ---------- */
-  const save = async (andPrint) => {
+  const save = async (andPrint, toOrder) => {
     if (busy) return;
     if (!quotationDate) { setMsg("Please select the quotation date"); return; }
     if (items.length === 0) { setMsg("Add at least one item"); return; }
@@ -318,7 +319,8 @@ export default function QuotationForm() {
     };
     try {
       const r = editing ? await api.put(`/quotations/${quotationId}/`, body) : await api.post("/quotations/", body);
-      if (andPrint) nav(`/workspace/quotations/${r.data.id}/bill?print=1`, { state: { from: backTo } });
+      if (toOrder) nav(`/workspace/orders/new?quotation_id=${r.data.id}`);
+      else if (andPrint) nav(`/workspace/quotations/${r.data.id}/bill?print=1`, { state: { from: backTo } });
       else nav(leaveTo);
     } catch (e) { setMsg(errorText(e)); setBusy(false); }
   };
@@ -567,6 +569,7 @@ export default function QuotationForm() {
         <span className="od-bar-msg">{msg}</span>
         <Link to={leaveTo}><button type="button">Cancel</button></Link>
         <button type="button" disabled={busy} onClick={() => save(false)}>{busy ? "Saving…" : editing ? "Update Quotation" : "Save Quotation"}</button>
+        {canOrder && <button type="button" disabled={busy} onClick={() => save(false, true)}>{editing ? "Update & Convert to Order" : "Save & Convert to Order"}</button>}
         <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>{editing ? "Update & Print" : "Save & Print"}</button>
       </div>
 

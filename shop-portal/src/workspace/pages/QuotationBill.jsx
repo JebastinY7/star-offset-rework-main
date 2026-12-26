@@ -12,6 +12,7 @@ const money = (n) => Number(n || 0).toFixed(2);
 export default function QuotationBill() {
   const { id } = useParams();
   const { shop } = useAuth();
+  const canOrder = !!shop?.permissions?.manual_orders;
   const [sp] = useSearchParams();
   const location = useLocation();
   const [quote, setQuote] = useState(null);
@@ -100,6 +101,9 @@ export default function QuotationBill() {
       <div className="row no-print" style={{ marginTop: 16 }}>
         <Link to={backTo}><button>Back</button></Link>
         <button className="primary" onClick={() => window.print()}>Print</button>
+        {canOrder && !q.is_billed && !q.order_id && (
+          <Link to={`/workspace/orders/new?quotation_id=${q.id}`}><button className="primary">Convert to Order</button></Link>
+        )}
       </div>
     </div>
   );

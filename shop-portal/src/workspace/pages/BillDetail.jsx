@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import api, { errorText } from "../../workspaceApi";
 import Icon from "../components/Icon";
+import InvoiceSheet from "../components/InvoiceSheet";
+import { useAuth } from "../../AuthContext";
 import "./billing.css";
 import "./orders.css";
 import "./billhistory.css";
@@ -25,6 +27,7 @@ function spec(i) {
 export default function BillDetail() {
   const { id } = useParams();
   const backTo = useLocation().state?.from || "/workspace/history"; // the list view (with its filters) that opened this bill
+  const { shop } = useAuth();
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState("");
 
@@ -39,7 +42,8 @@ export default function BillDetail() {
   const received = b.payments.reduce((sum, p) => sum + n(p.amount), 0);
 
   return (
-    <div className="bd">
+    <>
+    <div className="bd no-print">
       <div className="bd-head no-print">
         <Link to={backTo} className="bd-back" title="Back to Bill History"><Icon name="arrowLeft" size={18} />Bill History</Link>
         <div className="bd-title">
@@ -131,8 +135,11 @@ export default function BillDetail() {
 
       <div className="bd-foot no-print">
         <Link to={backTo}><button type="button"><Icon name="arrowLeft" size={16} />Back to Bill History</button></Link>
-        <button type="button" className="primary" onClick={() => window.print()}><Icon name="printer" size={16} />Print Receipt</button>
+        <button type="button" className="primary" onClick={() => window.print()}><Icon name="printer" size={16} />Print Invoice</button>
       </div>
     </div>
+    {/* printing this page (button or Ctrl+P) gives the invoice, not the cards above */}
+    <div className="bill-page bill-print-only"><InvoiceSheet bill={b} shop={shop} /></div>
+    </>
   );
 }

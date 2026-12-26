@@ -200,6 +200,14 @@ def _total(items):
     return sum((_money(i.get("total", i.get("amount", 0))) for i in (items or [])), Decimal("0"))
 
 
+def _order_total(data):
+    """Order total. An order made from a quotation keeps its discount / extra charges."""
+    total = _total(data.get("items"))
+    if data.get("quotation_id"):
+        total = max(Decimal("0"), total - _money(data.get("discount")) + _money(data.get("extra_charge")))
+    return total
+
+
 def _quotation_code(data, row_id):
     data = data or {}
 
@@ -232,8 +240,10 @@ def _next_quotation_number(shop):
     return f"Q{highest + 1:04d}"
 
 
+@transaction.atomic
 def _record_create(request, resource, data):
     data = dict(data or {})
+    quote = None
     if resource == "customers":
         if not data.get("name") or not data.get("phone"):
             return Response({"error": "Customer name and phone are required."}, status=400)
@@ -249,11 +259,29 @@ def _record_create(request, resource, data):
         if not customer: return Response({"error": "Customer not found in this shop."}, status=400)
         items = data.get("items") or []
         if not items: return Response({"error": "Add at least one item."}, status=400)
-        total = _total(items); advance = min(max(_money(data.get("advance_paid")), Decimal("0")), total)
+        # Converted from a quotation: lock it so it cannot be converted twice.
+        if data.get("quotation_id"):
+            quote = ShopWorkspaceRecord.objects.select_for_update().filter(
+                shop=_shop(request), record_type="quotation", pk=data.get("quotation_id")).first()
+            if not quote:
+                return Response({"error": "Quotation not found for this shop."}, status=404)
+            qd = dict(quote.data or {})
+            if qd.get("is_billed"):
+                return Response({"error": "This quotation is already billed."}, status=400)
+            if qd.get("order_id"):
+                return Response({"error": "This quotation is already converted to an order."}, status=400)
+            data.update({"quotation_id": quote.id, "quotation_no": _quotation_code(qd, quote.id),
+                         "discount": str(_money(qd.get("discount"))), "extra_charge": str(_money(qd.get("extra_charge")))})
+        else:
+            for key in ("quotation_id", "quotation_no", "discount", "extra_charge"):
+                data.pop(key, None)
+        total = _order_total(data); advance = min(max(_money(data.get("advance_paid")), Decimal("0")), total)
         data.update({"customer": customer, "total_amount": str(total), "advance_paid": str(advance), "due_amount": str(total-advance), "status": data.get("status") or "pending", "is_billed": False})
     elif resource == "quotations":
         if not data.get("work_name") or not data.get("items"):
             return Response({"error": "Work name and at least one item are required."}, status=400)
+        for key in ("order_id", "order_code", "bill_id", "bill_no"):
+            data.pop(key, None)
         sub = _total(data.get("items")); discount = _money(data.get("discount")); extra = _money(data.get("extra_charge")); total = max(Decimal("0"), sub-discount+extra)
         data.update({"subtotal": str(sub), "discount": str(discount), "extra_charge": str(extra), "total_amount": str(total), "is_billed": False, "customer_name": str(data.get("customer_name") or "").strip(), "customer_phone": str(data.get("customer_phone") or "").strip()})
     elif resource == "bills":
@@ -279,6 +307,19 @@ def _record_create(request, resource, data):
             if order_data.get("is_billed"):
                 return Response({"error": "This order has already been billed."}, status=400)
             order_advance = min(max(_money(order_data.get("advance_paid")), Decimal("0")), total)
+            # billing the order also marks its source quotation as billed
+            if order_data.get("quotation_id"):
+                data["quotation_id"] = order_data["quotation_id"]
+            else:
+                data.pop("quotation_id", None)
+        elif data.get("quotation_id"):
+            direct = _records(request, "quotations").filter(pk=data.get("quotation_id")).first()
+            if not direct:
+                return Response({"error": "Quotation not found for this shop."}, status=404)
+            if (direct.data or {}).get("is_billed"):
+                return Response({"error": "This quotation is already billed."}, status=400)
+            if (direct.data or {}).get("order_id"):
+                return Response({"error": "This quotation has an order. Generate the bill from the order."}, status=400)
         paid = min(max(_money(data.get("paid_amount")), order_advance, Decimal("0")), total)
         data["order_advance_applied"] = str(order_advance)
         current_due = max(Decimal("0"), total-paid)
@@ -325,6 +366,11 @@ def _record_create(request, resource, data):
             record_type=RESOURCE_TYPE[resource],
             data=data,
         )
+    if resource == "orders" and quote:
+        qd = dict(quote.data or {})
+        qd["order_id"] = row.id
+        qd["order_code"] = f"W{data.get('order_number') or row.id:03d}"
+        quote.data = qd; quote.save(update_fields=["data", "updated_at"])
     if resource == "bills":
         if data.get("order_id"):
             order = _records(request, "orders").filter(pk=data.get("order_id")).first()
@@ -357,6 +403,7 @@ def resource_collection(request, resource):
                 r for r in rows
                 if q in str(r).lower()
                 or q in f"W{r.get('order_number') or r.get('legacy_id') or r.get('id')}".lower()
+                or q == "w" + str(r.get('order_number') or r.get('legacy_id') or r.get('id')).zfill(3)
             ]
         else:
             rows = [r for r in rows if q in str(r).lower()]
@@ -445,10 +492,23 @@ def resource_detail(request, resource, pk):
                     rel = _records(request, rel_resource).filter(pk=rel_pk).first()
                     if rel:
                         rd = dict(rel.data); rd["is_billed"] = False; rd.pop("bill_id", None); rd.pop("bill_no", None); rel.data=rd; rel.save(update_fields=["data","updated_at"])
+        # deleting an unbilled order frees its quotation to be converted again
+        if resource == "orders" and old.get("quotation_id"):
+            rel = _records(request, "quotations").filter(pk=old.get("quotation_id")).first()
+            if rel and str(rel.data.get("order_id")) == str(row.id):
+                rd = dict(rel.data); rd.pop("order_id", None); rd.pop("order_code", None)
+                rel.data = rd; rel.save(update_fields=["data", "updated_at"])
         row.delete(); return Response(status=204)
     if request.method in ("PUT", "PATCH"):
         old_data = dict(row.data or {})
         data = dict(old_data); data.update(request.data)
+        # conversion links are set by the server only
+        if resource in ("orders", "quotations"):
+            for key in ("quotation_id", "order_id", "order_code"):
+                if key in old_data: data[key] = old_data[key]
+                else: data.pop(key, None)
+        if resource == "quotations" and (old_data.get("order_id") or old_data.get("is_billed")):
+            return Response({"error": "A converted quotation cannot be edited."}, status=400)
         if resource == "customers":
             phone = str(data.get("phone") or "").strip()
             if not data.get("name") or not phone: return Response({"error":"Customer name and phone are required."}, status=400)
@@ -456,7 +516,7 @@ def resource_detail(request, resource, pk):
         if resource == "orders":
             customer = _customer(request,data.get("customer_id"))
             if not customer: return Response({"error":"Customer not found in this shop."},status=400)
-            total = _total(data.get("items")); advance=min(max(_money(data.get("advance_paid")),Decimal("0")),total)
+            total = _order_total(data); advance=min(max(_money(data.get("advance_paid")),Decimal("0")),total)
             data.update({"customer":customer,"total_amount":str(total),"advance_paid":str(advance),"due_amount":str(total-advance)})
         if resource == "quotations":
             sub=_total(data.get("items")); total=max(Decimal("0"),sub-_money(data.get("discount"))+_money(data.get("extra_charge")))

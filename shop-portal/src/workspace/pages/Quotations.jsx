@@ -11,8 +11,8 @@ import "./billhistory.css"; // icon buttons (.bh-ico) with tooltips
 import "./orderactions.css"; // icon-button tweaks shared with the Orders page
 
 // Quotation list = /quotations   (add / edit / bill screens are separate pages)
-// Edit and delete are admin only. "Convert to Bill" opens Billing with the quotation's items;
-// once that bill is saved the quotation shows as "Billed".
+// Edit and delete are admin only. Flow: quotation -> "Convert to order" -> "Generate bill" on the order.
+// Shops without the Orders module bill the quotation directly.
 
 const PAGE_SIZE = 7; // matches QuotationPagination on the server
 const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -22,7 +22,8 @@ const todayStr = () => new Date().toLocaleDateString("en-CA");
 const TABS = [["", "All Quotations"], ["no", "Not Billed"], ["yes", "Converted to Bill"]];
 
 export default function Quotations() {
-  const { user } = useAuth();
+  const { user, shop } = useAuth();
+  const canOrder = !!shop?.permissions?.manual_orders;
   // page + filters live in the URL, so View / Edit / Back return to the same view
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
@@ -165,16 +166,19 @@ export default function Quotations() {
                     <td>
                       {r.is_billed
                         ? <Link to={`/workspace/invoice/${r.bill_id}`} className="qt-pill billed" title="Open the bill">Billed{r.bill_no ? ` · ${r.bill_no}` : ""}</Link>
-                        : <span className={`qt-pill${expired ? " expired" : ""}`}>{expired ? "Expired" : "Not billed"}</span>}
+                        : r.order_id
+                          ? <Link to={`/workspace/orders?q=${r.order_code}`} className="qt-pill billed" title="Open the order">Order {r.order_code}</Link>
+                          : <span className={`qt-pill${expired ? " expired" : ""}`}>{expired ? "Expired" : "Not billed"}</span>}
                     </td>
                     <td>
                       <div className="od-actions">
                         <Link to={`/workspace/quotations/${r.id}/bill`} state={{ from: back }} className="bh-ico view" data-tip="View quotation" aria-label={`View quotation ${r.code}`}><Icon name="eye" size={16} /></Link>
-                        {user.is_superuser && !r.is_billed && (
+                        {user.is_superuser && !r.is_billed && !r.order_id && (
                           <Link to={`/workspace/quotations/${r.id}/edit`} state={{ from: back }} className="bh-ico edit" data-tip="Edit quotation" aria-label={`Edit quotation ${r.code}`}><Icon name="edit" size={16} /></Link>
                         )}
-                        {!r.is_billed && (
-                          <Link to={`/workspace/billing?quotation_id=${r.id}`} className="bh-ico bill" data-tip="Convert to bill" aria-label={`Convert quotation ${r.code} to bill`}><Icon name="billing" size={16} /></Link>
+                        {!r.is_billed && !r.order_id && (canOrder
+                          ? <Link to={`/workspace/orders/new?quotation_id=${r.id}`} className="bh-ico bill" data-tip="Convert to order" aria-label={`Convert quotation ${r.code} to order`}><Icon name="print" size={16} /></Link>
+                          : <Link to={`/workspace/billing/new?quotation_id=${r.id}`} className="bh-ico bill" data-tip="Convert to bill" aria-label={`Convert quotation ${r.code} to bill`}><Icon name="billing" size={16} /></Link>
                         )}
                         {user.is_superuser && <button type="button" className="bh-ico delete" data-tip="Delete quotation" aria-label={`Delete quotation ${r.code}`} onClick={() => setConfirm(r)}><Icon name="trash" size={16} /></button>}
                       </div>

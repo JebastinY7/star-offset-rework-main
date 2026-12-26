@@ -258,7 +258,7 @@ function OrderRows({ o, user, back, expanded, onToggle, onAdvance, onMenu, whats
       <tr>
         <td className="od-id">{orderCode(o)}</td>
         <td><span className="od-cell-main">{o.customer.name}</span><span className="od-sub">{o.customer.phone}</span></td>
-        <td><span className="od-cell-main">{o.work_name}</span><span className="od-sub">{o.items.length} {o.items.length === 1 ? "item" : "items"}</span></td>
+        <td><span className="od-cell-main">{o.work_name}</span><span className="od-sub">{o.items.length} {o.items.length === 1 ? "item" : "items"}{o.quotation_no ? ` · from ${o.quotation_no}` : ""}</span></td>
         <td className="nowrap">{fmtShort(o.order_date)}</td>
         <td className="nowrap">
           <span className={o.is_overdue ? "bad" : ""}>{fmtShort(o.delivery_date)}</span>
