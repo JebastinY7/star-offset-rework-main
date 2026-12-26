@@ -199,6 +199,38 @@ def _total(items):
     return sum((_money(i.get("total", i.get("amount", 0))) for i in (items or [])), Decimal("0"))
 
 
+def _quotation_code(data, row_id):
+    data = data or {}
+
+    for key in ("quotation_no", "quotation_number", "code"):
+        value = str(data.get(key) or "").strip()
+        if value:
+            return value
+
+    return f"Q{row_id:04d}"
+
+
+def _next_quotation_number(shop):
+    highest = 0
+
+    existing = ShopWorkspaceRecord.objects.filter(
+        shop=shop,
+        record_type="quotation",
+    ).values_list("data", flat=True)
+
+    for item in existing:
+        data = item or {}
+
+        for key in ("quotation_no", "quotation_number", "code"):
+            value = str(data.get(key) or "").strip().upper()
+
+            if value.startswith("Q") and value[1:].isdigit():
+                highest = max(highest, int(value[1:]))
+                break
+
+    return f"Q{highest + 1:04d}"
+
+
 def _record_create(request, resource, data):
     data = dict(data or {})
     if resource == "customers":
@@ -273,6 +305,19 @@ def _record_create(request, resource, data):
                 record_type=RESOURCE_TYPE[resource],
                 data=data,
             )
+
+    elif resource == "quotations":
+        with transaction.atomic():
+            shop = Shop.objects.select_for_update().get(pk=shop.id)
+
+            data["quotation_no"] = _next_quotation_number(shop)
+
+            row = ShopWorkspaceRecord.objects.create(
+                shop=shop,
+                record_type=RESOURCE_TYPE[resource],
+                data=data,
+            )
+
     else:
         row = ShopWorkspaceRecord.objects.create(
             shop=shop,
@@ -300,6 +345,9 @@ def resource_collection(request, resource):
     if not _resource_enabled(_shop(request), resource): return Response({"error":"This workspace module is not enabled."}, status=403)
     if request.method == "POST": return _record_create(request, resource, request.data)
     rows = _settled_bills(_shop(request)) if resource == "bills" else [_payload(x) for x in _records(request, resource)]
+    if resource == "quotations":
+        for r in rows:
+            r["code"] = _quotation_code(r, r["id"])
     p = request.query_params
     q = (p.get("q") or p.get("search") or "").strip().lower()
     if q:
@@ -307,7 +355,7 @@ def resource_collection(request, resource):
             rows = [
                 r for r in rows
                 if q in str(r).lower()
-                or q in f"W{r.get('legacy_id') or r.get('id')}".lower()
+                or q in f"W{r.get('order_number') or r.get('legacy_id') or r.get('id')}".lower()
             ]
         else:
             rows = [r for r in rows if q in str(r).lower()]
@@ -366,12 +414,12 @@ def resource_collection(request, resource):
         if p.get("date_to"): rows = [r for r in rows if (r.get("quotation_date") or "") <= p.get("date_to")]
         allrows = [_payload(x) for x in _records(request,"quotations")]
         summary = {"total":len(allrows),"this_month":sum((r.get("quotation_date") or "")[:7] == today[:7] for r in allrows),"amount":str(sum((_money(r.get("total_amount")) for r in allrows),Decimal("0"))),"billed":sum(bool(r.get("is_billed")) for r in allrows)}
-        for r in rows: r.setdefault("code",f"Q{r['id']:04d}")
     result = _page(rows, request, resource); result["summary"] = summary
     if resource in ("orders", "bills"):
         for r in result["results"]: r["customer"] = _customer(request,r.get("customer_id")) or r.get("customer") or {}
     if resource == "quotations":
-        for r in result["results"]: r.setdefault("code", f"Q{r['id']:04d}")
+        for r in result["results"]:
+            r["code"] = _quotation_code(r, r["id"])
     return Response(result)
 
 
@@ -441,6 +489,8 @@ def resource_detail(request, resource, pk):
                 if c_row: c_row.data={k:v for k,v in customer.items() if k not in ("id","created_at","updated_at")}; c_row.save(update_fields=["data","updated_at"])
         row.data=data; row.save(update_fields=["data","updated_at"])
     d = _payload(row)
+    if resource == "quotations":
+        d["code"] = _quotation_code(d, row.id)
     if resource in ("bills", "orders"):
         d["customer"] = _customer(request,d.get("customer_id")) or d.get("customer") or {}
     if resource == "bills":

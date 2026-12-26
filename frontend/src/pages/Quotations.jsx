@@ -169,7 +169,7 @@ export default function Quotations() {
                     </td>
                     <td>
                       <div className="od-actions">
-                        <Link to={`/quotations/${r.id}/bill`} state={{ from: back }} className="bh-ico view" data-tip="View quotation" aria-label={`View quotation Q${String(r.id).padStart(3, "0")}`}><Icon name="eye" size={16} /></Link>
+                        <Link to={`/quotations/${r.id}/bill`} state={{ from: back }} className="bh-ico view" data-tip="View quotation" aria-label={`View quotation ${r.code}`}><Icon name="eye" size={16} /></Link>
                         {user.is_superuser && !r.is_billed && (
                           <Link to={`/quotations/${r.id}/edit`} state={{ from: back }} className="bh-ico edit" data-tip="Edit quotation" aria-label={`Edit quotation Q${String(r.id).padStart(3, "0")}`}><Icon name="edit" size={16} /></Link>
                         )}
