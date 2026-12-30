@@ -257,8 +257,7 @@ def _record_create(request, resource, data):
             return Response({"error": "Please select a customer and enter the work name."}, status=400)
         customer = _customer(request, data.get("customer_id"))
         if not customer: return Response({"error": "Customer not found in this shop."}, status=400)
-        items = data.get("items") or []
-        if not items: return Response({"error": "Add at least one item."}, status=400)
+        data["items"] = data.get("items") or []  # items can be added later from Edit order
         # Converted from a quotation: lock it so it cannot be converted twice.
         if data.get("quotation_id"):
             quote = ShopWorkspaceRecord.objects.select_for_update().filter(
@@ -275,8 +274,9 @@ def _record_create(request, resource, data):
         else:
             for key in ("quotation_id", "quotation_no", "discount", "extra_charge"):
                 data.pop(key, None)
-        total = _order_total(data); advance = min(max(_money(data.get("advance_paid")), Decimal("0")), total)
-        data.update({"customer": customer, "total_amount": str(total), "advance_paid": str(advance), "due_amount": str(total-advance), "status": data.get("status") or "pending", "is_billed": False})
+        total = _order_total(data); advance = max(_money(data.get("advance_paid")), Decimal("0"))
+        if data["items"]: advance = min(advance, total)  # without items there is no total to cap against
+        data.update({"customer": customer, "total_amount": str(total), "advance_paid": str(advance), "due_amount": str(max(total-advance, Decimal("0"))), "status": data.get("status") or "pending", "is_billed": False})
     elif resource == "quotations":
         if not data.get("work_name") or not data.get("items"):
             return Response({"error": "Work name and at least one item are required."}, status=400)
@@ -516,8 +516,9 @@ def resource_detail(request, resource, pk):
         if resource == "orders":
             customer = _customer(request,data.get("customer_id"))
             if not customer: return Response({"error":"Customer not found in this shop."},status=400)
-            total = _order_total(data); advance=min(max(_money(data.get("advance_paid")),Decimal("0")),total)
-            data.update({"customer":customer,"total_amount":str(total),"advance_paid":str(advance),"due_amount":str(total-advance)})
+            total = _order_total(data); advance=max(_money(data.get("advance_paid")),Decimal("0"))
+            if data.get("items"): advance=min(advance,total)
+            data.update({"customer":customer,"total_amount":str(total),"advance_paid":str(advance),"due_amount":str(max(total-advance,Decimal("0")))})
         if resource == "quotations":
             sub=_total(data.get("items")); total=max(Decimal("0"),sub-_money(data.get("discount"))+_money(data.get("extra_charge")))
             data.update({"subtotal":str(sub),"total_amount":str(total)})

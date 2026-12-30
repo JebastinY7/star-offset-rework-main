@@ -100,8 +100,9 @@ export default function OrderForm() {
   const discount = num(quote?.discount);
   const extraCharge = num(quote?.extra_charge);
   const total = round2(Math.max(subtotal - discount + extraCharge, 0));
-  const advanceNum = Math.min(Math.max(num(advance), 0), total);
-  const due = round2(total - advanceNum);
+  // no items yet = no total to cap against, so keep the advance as entered
+  const advanceNum = items.length ? Math.min(Math.max(num(advance), 0), total) : Math.max(num(advance), 0);
+  const due = round2(Math.max(total - advanceNum, 0));
 
   /* ---------- load meta (+ order when editing) ---------- */
   useEffect(() => { api.get("/billing/meta/").then((r) => setMeta(r.data)); }, []);
@@ -431,7 +432,6 @@ export default function OrderForm() {
     if (!customer) return fail("Please select a customer");
     if (!workName.trim()) return fail("Please enter the work name");
     if (!deliveryDate) return fail("Please select the delivery date");
-    if (items.length === 0) return fail("Add at least one item");
     setBusy(true); setMsg("");
     const body = {
       customer_id: customer.id, work_name: workName.trim(), notes, status,
@@ -733,7 +733,7 @@ export default function OrderForm() {
               <label>Advance paid ₹
                 <input type="number" min="0" placeholder="0" value={advance} onChange={(e) => setAdvance(e.target.value)} />
               </label>
-              {num(advance) > total && total > 0 && <div className="muted">Advance can't be more than the total. It will be saved as {money(total)}.</div>}
+              {items.length > 0 && num(advance) > total && total > 0 && <div className="muted">Advance can't be more than the total. It will be saved as {money(total)}.</div>}
               <div className="bl-pay-opts">
                 {[["None", 0], ["25%", 0.25], ["50%", 0.5], ["Full", 1]].map(([label, f]) => (
                   <button key={label} type="button" disabled={total <= 0} onClick={() => setAdvance(f === 0 ? "" : String(Math.round(total * f)))}>{label}</button>
@@ -758,7 +758,7 @@ export default function OrderForm() {
                 </>
               )}
               <div className={`od-balance${due > 0 ? "" : " clear"}`}>
-                <span>{due > 0 ? "Balance due" : "Fully paid"}</span><span>{money(due)}</span>
+                <span>{items.length === 0 ? "Items not added yet" : due > 0 ? "Balance due" : "Fully paid"}</span><span>{money(due)}</span>
               </div>
             </div>
           </div>
