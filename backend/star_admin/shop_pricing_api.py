@@ -974,7 +974,11 @@ def describe(p):
             ]
         size = Size.objects.filter(pk=_int(p, "size_id"), category=category).first() if category else None
         variant = Variant.objects.filter(pk=_int(p, "variant_id"), size=size).first() if size else None
-        if not category or not size or not variant or not get_price_rules(category.name, size.name, variant.name):
+        if not category or not size or not variant:
+            return None
+        # Formula-priced categories (e.g. Bill Book) are validated by estimate_for()
+        # using their formula and must not require a legacy PriceRule row here.
+        if not _is_formula(category.name) and not get_price_rules(category.name, size.name, variant.name):
             return None
         spec = [{"label": "Size", "value": size.name}, {"label": "Option", "value": variant.name}]
         return pretty(category.name), spec
