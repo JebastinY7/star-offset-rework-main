@@ -1,7 +1,7 @@
 ﻿from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import shop_staff_api, profile_api, special_price_enquiry_api, shop_whatsapp_api, shop_reports_messages_api, shop_workspace_api, reports_home_api, reports_analysis_api, directory_api, dashboard_api, activity_api, api_views, auth_api, live_api, membership_api, messages_api, notifications_api, offers_api, paper_price_api, pnl_api, push_api, reports_api, settings_api, shop_my_orders_api, shop_logo_api, shop_orders_api, shop_password_api, shop_portal_api, shop_invoice_api, shop_pricing_api, shop_profile_api, shop_recovery_api, shop_support_api, shop_requests_api, shops_api, shop_orders_admin_api, shop_payments_api, vendor_portal_api, vendor_recovery_api, vendor_support_api, vendors_admin_api, wallet_api
+from . import shop_staff_api, profile_api, special_price_enquiry_api, shop_whatsapp_api, shop_reports_messages_api, shop_workspace_api, reports_home_api, reports_analysis_api, directory_api, dashboard_api, activity_api, api_views, auth_api, live_api, membership_api, messages_api, notifications_api, offers_api, paper_price_api, pnl_api, push_api, reports_api, settings_api, shop_my_orders_api, shop_logo_api, shop_orders_api, shop_password_api, shop_portal_api, shop_invoice_api, shop_pricing_api, shop_profile_api, shop_recovery_api, shop_support_api, shop_requests_api, shops_api, shop_orders_admin_api, shop_payments_api, vendor_portal_api, vendor_recovery_api, vendor_support_api, vendors_admin_api, vendor_setup_api, wallet_api
 
 router = DefaultRouter()
 router.register("customers", api_views.CustomerViewSet, basename="api-customers")
@@ -174,6 +174,8 @@ urlpatterns = [
     path("vendor/auth/forgot-password/", vendor_recovery_api.vendor_forgot_password),
     path("vendor/auth/verify-otp/", vendor_recovery_api.vendor_verify_otp),
     path("vendor/auth/reset-password/", vendor_recovery_api.vendor_reset_password),
+    path("vendor/auth/setup-password/", vendor_setup_api.vendor_setup_password),
+    path("vendor/auth/setup-password/<str:uid>/<str:token>/", vendor_setup_api.vendor_setup_check),
     path("vendor/dashboard/", vendor_portal_api.vendor_dashboard),
     path("vendor/jobs/", vendor_portal_api.vendor_jobs),
     path("vendor/jobs/<int:pk>/", vendor_portal_api.vendor_job_detail),
@@ -185,6 +187,7 @@ urlpatterns = [
     path("settings/vendors/", vendors_admin_api.settings_vendors),
     path("settings/vendor-works/", vendors_admin_api.settings_vendor_works),
     path("settings/vendors/<int:pk>/", vendors_admin_api.settings_vendor_detail),
+    path("settings/vendors/<int:pk>/send-setup/", vendor_setup_api.vendor_send_setup),
     path("admin/shop-orders/<int:pk>/jobs/", vendors_admin_api.admin_order_jobs),
     path("admin/manual-orders/", vendors_admin_api.admin_manual_orders),
     path("admin/manual-orders/<int:pk>/", vendors_admin_api.admin_manual_order_detail),

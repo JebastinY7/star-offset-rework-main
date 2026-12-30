@@ -31,6 +31,7 @@ class ShopFenceMiddleware:
         "/api/vendor/me/",
         "/api/vendor/auth/login/",
         "/api/vendor/auth/logout/",
+        "/api/vendor/auth/setup-password/",
     )
 
     def __init__(self, get_response):

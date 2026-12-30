@@ -14,6 +14,7 @@ import Login from "./pages/Login";
 import PriceRequests from "./pages/PriceRequests";
 import Profile from "./pages/Profile";
 import ReadyForPickup from "./pages/ReadyForPickup";
+import SetPassword from "./pages/SetPassword";
 import Support from "./pages/Support";
 import WorkDetail from "./pages/WorkDetail";
 
@@ -31,6 +32,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-user-id" element={<ForgotUserId />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/set-password/:uid/:token" element={<SetPassword />} />
       <Route element={<RequireVendor><Layout /></RequireVendor>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/assigned" element={<AssignedWork />} />

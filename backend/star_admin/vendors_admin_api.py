@@ -4,10 +4,11 @@ Vendors (superuser only)
     GET   /api/settings/vendors/?q=&status=       list (+ job counts)
     GET   /api/settings/vendor-works/             every work Cinta Print does (offset + digital price-list categories): [{key, name, kinds}]
                                                   A name that exists in both lists is ONE work with kinds ["normal", "digital"].
-    POST  /api/settings/vendors/                  {name, owner_name, phone, email, password, address?, specialties?, works?:[work names], notes?}
+    POST  /api/settings/vendors/                  {name, owner_name, phone, email, address?, specialties?, works?:[work names], notes?}
+                                                  No password: the vendor gets an e-mail link to set it (vendor_setup_api.py).
                                                   The vendor's User ID (<year>V0001, <year>V0002 ... - restarts every year) is generated here, never typed.
                                                   It is stored as User.username and returned as "username".
-    PATCH /api/settings/vendors/<id>/             edit; also is_active / portal_access / password
+    PATCH /api/settings/vendors/<id>/             edit; also is_active / portal_access
 Jobs (staff or admin)
     GET   /api/admin/shop-orders/<id>/jobs/       jobs of one order (work AND price requests) + which items are not yet assigned
                                                   + "rates": what each vendor was paid for the same work on earlier jobs (reference when judging a quote;
@@ -55,7 +56,7 @@ from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from .api_views import MIN_PASSWORD_LEN, IsSuperuser
+from .api_views import IsSuperuser
 from .artwork import download, file_of, is_stored, job_files, public_files, read_bytes
 from pricing.models import Category, DigitalCategory
 from .models import Order, ShopOrder, ShopOrderItem
@@ -64,6 +65,7 @@ from .vendor_models import (QUOTE_OPEN, QUOTE_STATUSES, TAKEN_STATUSES, Vendor, 
                             filter_assign, jobs_queryset, manual_item_view, manual_items_queryset, manual_order_no, rate_key)
 from .shop_pricing_api import pretty
 from .vendor_portal_api import STATUS_LABEL
+from .vendor_setup_api import send_setup_email
 
 logger = logging.getLogger(__name__)
 MAX_MAIL_BYTES = 20 * 1024 * 1024  # most mail servers reject messages above ~25 MB
@@ -125,6 +127,7 @@ def _vrow(v):
     return {"id": v.id, "name": v.name, "owner_name": v.owner_name, "phone": v.phone, "email": v.email,
             "username": v.user.username, "address": v.address, "specialties": v.specialties, "works": v.works or [], "notes": v.notes,
             "portal_access": v.portal_access, "is_active": v.user.is_active,
+            "password_set": v.user.has_usable_password(),
             "open_jobs": getattr(v, "open_jobs", 0), "created_at": v.created_at}
 
 
@@ -338,11 +341,8 @@ def settings_vendor_works(request):
 def settings_vendors(request):
     if request.method == "POST":
         d = request.data
-        password = d.get("password") or ""
         try:
             data = _clean_vendor(d)
-            if len(password) < MIN_PASSWORD_LEN:
-                raise ValueError(f"Password must be at least {MIN_PASSWORD_LEN} characters.")
         except ValueError as e:
             return Response({"error": str(e)}, status=400)
         # The User ID is generated here.  Two vendors saved at the same moment could pick the same number; the
@@ -350,14 +350,14 @@ def settings_vendors(request):
         for _attempt in range(5):
             try:
                 with transaction.atomic():
-                    user = User.objects.create_user(username=_next_vendor_id(), email=data["email"], password=password)
+                    user = User.objects.create_user(username=_next_vendor_id(), email=data["email"], password=None)  # unusable until the vendor sets it
                     v = Vendor.objects.create(user=user, portal_access=True, **data)
                 break
             except IntegrityError:
                 continue
         else:
             return Response({"error": "Could not generate a User ID right now. Please try again."}, status=409)
-        return Response({"vendor": _vrow(v)}, status=201)
+        return Response({"vendor": _vrow(v), "email": send_setup_email(v)}, status=201)
 
     qs = Vendor.objects.select_related("user").annotate(open_jobs=Count("jobs", filter=Q(jobs__status__in=ACTIVE_JOB)))
     q = (request.query_params.get("q") or "").strip()
@@ -383,9 +383,6 @@ def settings_vendor_detail(request, pk):
     d = request.data
     try:
         data = _clean_vendor(d, v)
-        pw = d.get("password")
-        if pw and len(pw) < MIN_PASSWORD_LEN:
-            raise ValueError(f"Password must be at least {MIN_PASSWORD_LEN} characters.")
     except ValueError as e:
         return Response({"error": str(e)}, status=400)
     for k, val in data.items():
@@ -397,8 +394,6 @@ def settings_vendor_detail(request, pk):
     u.email = data["email"]
     if "is_active" in d:
         u.is_active = bool(d["is_active"])
-    if pw:
-        u.set_password(pw)
     u.save()
     return Response({"vendor": _vrow(v)})
 
