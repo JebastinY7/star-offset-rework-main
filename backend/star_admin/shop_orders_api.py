@@ -243,7 +243,11 @@ def shop_order_email(request):
                 f"Additional instructions: {notes}",
                 f"Artwork files attached: {len(all_files)} (named Item<number>_<file name>)",
             ])
-            subject = f"Printing Order {order.order_no} - {shop.name} - {len(lines)} item{'' if len(lines) == 1 else 's'}"
+            subject = (
+                f"{shop.owner_name} ({shop.email}) - "
+                f"Order {order.order_no} - {shop.name} - "
+                f"{len(lines)} item{'' if len(lines) == 1 else 's'}"
+            )
             from_addr = getattr(django_settings, "ORDER_FROM_EMAIL", None) or getattr(
                 django_settings, "DEFAULT_FROM_EMAIL", None
             )

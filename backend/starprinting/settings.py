@@ -20,6 +20,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
+ORDER_EMAIL = os.getenv("ORDER_EMAIL", "orders@cintaprint.in")
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "support@cintaprint.in")
+INFO_EMAIL = os.getenv("INFO_EMAIL", "info@cintaprint.in")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@cintaprint.in")
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
