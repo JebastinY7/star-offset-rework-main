@@ -31,6 +31,7 @@ import { FEATURES } from "./components/navConfig";
 import ShopOrders from "./pages/ShopOrders";
 import ShopPayments from "./pages/ShopPayments";
 import VendorWork from "./pages/VendorWork";
+import VendorEmailHistory from "./pages/VendorEmailHistory";
 import PriceEnquiries from "./pages/PriceEnquiries";
 
 function Protected({ children }) {
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/shop-orders" element={<ShopOrders />} />
         <Route path="/shop-orders/:orderId" element={<ShopOrders />} />
         <Route path="/vendor-work" element={<AdminOnly><VendorWork /></AdminOnly>} />
+        <Route path="/vendor-emails" element={<AdminOnly><VendorEmailHistory /></AdminOnly>} />
         <Route path="/shop-payments" element={<AdminOnly><ShopPayments /></AdminOnly>} />
         <Route path="/orders/new" element={FEATURES.manualOrders ? <OrderForm /> : <Navigate to="/dashboard" replace />} />
         <Route path="/orders/:orderId/edit" element={FEATURES.manualOrders ? <OrderForm /> : <Navigate to="/dashboard" replace />} />

@@ -238,3 +238,36 @@ class VendorJobEvent(models.Model):
 def rate_key(name):
     """'BILL  Book' -> 'bill book' (same item whatever the capitals / spaces). Used to match the same service on past jobs."""
     return " ".join(str(name or "").lower().split())
+
+class VendorEmailLog(models.Model):
+    """A durable record of every vendor email attempt made by the admin workflow."""
+    TYPE_CHOICES = [
+        ("work_order", "Work order"),
+        ("price_request", "Price request"),
+        ("counter_offer", "Counter offer"),
+    ]
+    STATUS_CHOICES = [
+        ("sending", "Sending"),
+        ("sent", "Sent"),
+        ("failed", "Failed"),
+    ]
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name="email_logs")
+    job = models.ForeignKey(VendorJob, on_delete=models.SET_NULL, null=True, blank=True, related_name="email_logs")
+    vendor_name = models.CharField(max_length=150)
+    recipient = models.EmailField(max_length=254)
+    sender = models.CharField(max_length=254, blank=True, default="")
+    email_type = models.CharField(max_length=24, choices=TYPE_CHOICES, db_index=True)
+    subject = models.CharField(max_length=255)
+    body = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="sending", db_index=True)
+    error = models.TextField(blank=True, default="")
+    sent_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["vendor", "-created_at"], name="vendor_email_vendor_date_idx")]
+
+    def __str__(self):
+        return f"{self.vendor_name} - {self.subject} ({self.status})"

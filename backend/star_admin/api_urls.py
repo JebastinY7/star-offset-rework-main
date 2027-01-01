@@ -209,6 +209,7 @@ urlpatterns = [
     path("vendor/push/unsubscribe/", push_api.push_unsubscribe),
     path("shop/notifications/", live_api.shop_notifications),
     path("shop/notifications/read/", live_api.shop_notifications_read),
+    path("admin/vendor-email-logs/", vendors_admin_api.admin_vendor_email_logs),
     path("admin/vendor-jobs/", vendors_admin_api.admin_vendor_jobs),
     path("admin/vendor-jobs/<int:pk>/", vendors_admin_api.admin_vendor_job_detail),
     path("admin/vendor-jobs/<int:pk>/send/", vendors_admin_api.admin_vendor_job_send),

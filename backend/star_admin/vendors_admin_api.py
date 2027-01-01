@@ -62,7 +62,7 @@ from pricing.models import Category, DigitalCategory
 from .models import Order, ShopOrder, ShopOrderItem
 from .shop_orders_admin_api import IsStaffOrAdmin
 from .vendor_models import (QUOTE_OPEN, QUOTE_STATUSES, TAKEN_STATUSES, Vendor, VendorJob, annotate_assign, assign_prefetch, assign_row,
-                            filter_assign, jobs_queryset, manual_item_view, manual_items_queryset, manual_order_no, rate_key)
+                            filter_assign, jobs_queryset, manual_item_view, manual_items_queryset, manual_order_no, rate_key, VendorEmailLog)
 from .shop_pricing_api import pretty
 from .vendor_portal_api import STATUS_LABEL
 from .vendor_setup_api import send_setup_email
@@ -213,6 +213,41 @@ def _clean_vendor(d, vendor=None):
     return out
 
 
+
+def _send_and_log_vendor_email(job, email_type, msg):
+    """Send one vendor email and persist its content and outcome for Admin history."""
+    vendor = job.vendor
+    log = None
+    try:
+        log = VendorEmailLog.objects.create(
+            vendor=vendor, job=job, vendor_name=vendor.name, recipient=vendor.email,
+            sender=msg.from_email or "", email_type=email_type, subject=msg.subject or "",
+            body=msg.body or "", status="sending",
+        )
+    except Exception:  # noqa: BLE001 - email delivery must still be attempted if logging is unavailable
+        logger.exception("Could not create vendor email history for job %s", job.job_no)
+    try:
+        sent_count = msg.send(fail_silently=False)
+        if not sent_count:
+            raise RuntimeError("The email backend did not accept the message for delivery.")
+    except Exception as exc:  # noqa: BLE001
+        if log is not None:
+            try:
+                log.status = "failed"
+                log.error = str(exc)[:4000]
+                log.save(update_fields=["status", "error"])
+            except Exception:  # noqa: BLE001
+                logger.exception("Could not update failed vendor email history %s", log.pk)
+        raise
+    if log is not None:
+        try:
+            log.status = "sent"
+            log.sent_at = timezone.now()
+            log.save(update_fields=["status", "sent_at"])
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not mark vendor email history %s as sent", log.pk)
+
+
 def _email_job(job):
     """E-mail one job (details + the artwork files of its items) to the vendor.
     Never raises: the job already exists, so a mail problem is only reported back.
@@ -264,7 +299,7 @@ def _email_job(job):
                            reply_to=[os.getenv("ORDER_EMAIL")] if os.getenv("ORDER_EMAIL") else None)
         for name, data, ctype in attach:
             msg.attach(name, data, ctype)
-        msg.send(fail_silently=False)
+        _send_and_log_vendor_email(job, "work_order", msg)
         result.update(sent=True, attached=len(attach), not_attached=skipped_big + skipped_missing)
     except Exception:  # noqa: BLE001
         logger.exception("Could not e-mail job %s to the vendor", job.job_no)
@@ -296,7 +331,7 @@ def _email_quote_request(job):
         msg = EmailMessage(f"Price request {job.job_no} - {job.order_no}", "\n".join(lines),
                            getattr(django_settings, "DEFAULT_FROM_EMAIL", None), [vendor.email],
                            reply_to=[os.getenv("ORDER_EMAIL")] if os.getenv("ORDER_EMAIL") else None)
-        msg.send(fail_silently=False)
+        _send_and_log_vendor_email(job, "price_request", msg)
         result["sent"] = True
     except Exception:  # noqa: BLE001
         logger.exception("Could not e-mail price request %s to the vendor", job.job_no)
@@ -321,7 +356,7 @@ def _email_counter_offer(job):
         msg = EmailMessage(f"Counter offer {job.job_no} - {job.order_no}", "\n".join(lines),
                            getattr(django_settings, "DEFAULT_FROM_EMAIL", None), [vendor.email],
                            reply_to=[os.getenv("ORDER_EMAIL")] if os.getenv("ORDER_EMAIL") else None)
-        msg.send(fail_silently=False)
+        _send_and_log_vendor_email(job, "counter_offer", msg)
         result["sent"] = True
     except Exception:  # noqa: BLE001
         logger.exception("Could not e-mail counter offer %s to the vendor", job.job_no)
@@ -626,6 +661,53 @@ def admin_manual_order_jobs(request, pk):
         return Response({"error": "Order not found."}, status=404)
     return _order_jobs(request, order, manual=True)
 
+
+
+@api_view(["GET"])
+@permission_classes([IsSuperuser])
+def admin_vendor_email_logs(request):
+    """Searchable history of vendor work-order, price-request and counter-offer emails."""
+    from django.core.paginator import Paginator
+
+    qs = VendorEmailLog.objects.select_related("vendor", "job").all()
+    params = request.query_params
+    q = str(params.get("q", "")).strip()
+    if q:
+        search = Q(vendor_name__icontains=q) | Q(recipient__icontains=q) | Q(subject__icontains=q)
+        if q.isdigit():
+            search |= Q(job_id=int(q))
+        qs = qs.filter(search)
+    if str(params.get("vendor", "")).isdigit():
+        qs = qs.filter(vendor_id=int(params["vendor"]))
+    if params.get("type") in {"work_order", "price_request", "counter_offer"}:
+        qs = qs.filter(email_type=params["type"])
+    if params.get("status") in {"sent", "failed", "sending"}:
+        qs = qs.filter(status=params["status"])
+    if params.get("date_from"):
+        qs = qs.filter(created_at__date__gte=params["date_from"])
+    if params.get("date_to"):
+        qs = qs.filter(created_at__date__lte=params["date_to"])
+    try:
+        page = max(1, int(params.get("page", 1) or 1))
+    except (TypeError, ValueError):
+        page = 1
+    paginator = Paginator(qs, 30)
+    current = paginator.get_page(page)
+    rows = []
+    for item in current.object_list:
+        rows.append({
+            "id": item.id, "vendor_id": item.vendor_id, "vendor_name": item.vendor_name,
+            "recipient": item.recipient, "sender": item.sender, "type": item.email_type,
+            "type_label": item.get_email_type_display(), "subject": item.subject, "body": item.body,
+            "status": item.status, "status_label": item.get_status_display(), "error": item.error,
+            "job_id": item.job_id, "job_no": item.job.job_no if item.job_id else "",
+            "order_no": item.job.order_no if item.job_id else "",
+            "sent_at": item.sent_at.isoformat() if item.sent_at else None,
+            "created_at": item.created_at.isoformat(),
+        })
+    vendors = list(Vendor.objects.order_by("name").values("id", "name"))
+    return Response({"results": rows, "count": paginator.count, "pages": paginator.num_pages,
+                     "page": current.number, "page_size": 30, "vendors": vendors})
 
 # ------------------------------------------------------------------ all jobs
 @api_view(["GET"])
