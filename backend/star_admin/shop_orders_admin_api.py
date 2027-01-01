@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
-from .artwork import public_files
+from .artwork import public_files, delete_artwork
 from .models import ShopOrder
 from .vendor_models import annotate_assign, assign_prefetch, assign_row, filter_assign
 
@@ -126,6 +126,10 @@ def admin_shop_order_detail(request, pk):
         next_status = request.data.get("status")
         fields = []
 
+        completing_order = (
+            next_status == "completed" and order.status != "completed"
+        )
+
         if "final_amount" in request.data:
             try:
                 final_amount = Decimal(str(request.data.get("final_amount")))
@@ -168,6 +172,41 @@ def admin_shop_order_detail(request, pk):
 
         if fields:
             order.save(update_fields=list(dict.fromkeys(fields + ["updated_at"])))
+
+        # Delete uploaded artwork from R2 when the order is completed.
+        if completing_order:
+            for item in order.items.all():
+                files = item.files or []
+
+                paths = [
+                    f["path"]
+                    for f in files
+                    if isinstance(f, dict) and f.get("path")
+                ]
+
+                if not paths:
+                    continue
+
+                failed_paths = set(delete_artwork(paths))
+                updated_files = []
+
+                for f in files:
+                    if not isinstance(f, dict) or not f.get("path"):
+                        updated_files.append(f)
+                    elif f["path"] in failed_paths:
+                        updated_files.append(f)
+                    else:
+                        updated_files.append({
+                            key: value
+                            for key, value in f.items()
+                            if key != "path"
+                        })
+
+                if updated_files != files:
+                    item.files = updated_files
+                    item.save(update_fields=["files"])
+
+            
 
     order.refresh_from_db()
     return Response({

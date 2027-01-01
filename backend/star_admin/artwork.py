@@ -35,19 +35,26 @@ def save_artwork(order_no, item_no, upload):
 
 
 def delete_artwork(paths):
-    """Best-effort cleanup; must never raise because it runs inside the order's error handler."""
+    """Delete artwork from R2 and return paths that could not be deleted."""
+    failed = []
+
     if not paths:
-        return
+        return failed
+
     try:
         store = _storage()
-    except Exception:  # noqa: BLE001 - cleanup only
-        logger.warning("Could not open the artwork store to delete %s", paths)
-        return
-    for p in paths:
+    except Exception:
+        logger.exception("Could not open artwork store")
+        return list(paths)
+
+    for path in paths:
         try:
-            store.delete(p)
-        except Exception:  # noqa: BLE001 - cleanup only
-            logger.warning("Could not delete artwork file %s", p)
+            store.delete(path)
+        except Exception:
+            logger.exception("Could not delete artwork file %s", path)
+            failed.append(path)
+
+    return failed
 
 
 def is_stored(f):
