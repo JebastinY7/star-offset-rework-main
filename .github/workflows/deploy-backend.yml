@@ -38,16 +38,23 @@ jobs:
           python manage.py check
           python manage.py makemigrations --check --dry-run
 
+      
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
+
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cintaprint_deploy
           chmod 600 ~/.ssh/cintaprint_deploy
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          test -n "$VPS_KNOWN_HOSTS"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
 
       - name: Upload backend to staging
         env:
