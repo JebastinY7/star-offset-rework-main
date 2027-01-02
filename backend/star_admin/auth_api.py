@@ -35,6 +35,8 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
@@ -43,7 +45,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .api_views import MIN_PASSWORD_LEN, user_payload
+from .api_views import ADMIN_MIN_PASSWORD_LEN, user_payload
 from .models import LoginAttempt
 from .shops_api import _email_configured
 
@@ -294,10 +296,18 @@ def reset_password(request):
         return Response({"error": "All fields are required"}, status=400)
     if password != d.get("confirm_password"):
         return Response({"error": "Passwords do not match"}, status=400)
-    if len(password) < MIN_PASSWORD_LEN:
-        return Response({"error": f"Password must be at least {MIN_PASSWORD_LEN} characters"}, status=400)
+    if len(password) < ADMIN_MIN_PASSWORD_LEN:
+        return Response({"error": f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters"}, status=400)
     if len(password) > MAX_PASSWORD_LEN:
         return Response({"error": f"Password can be at most {MAX_PASSWORD_LEN} characters"}, status=400)
+
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        return Response(
+            {"error": " ".join(exc.messages)},
+            status=400
+        )
 
     user.set_password(password)  # also kills the link: the token depends on the old password hash
     user.save()

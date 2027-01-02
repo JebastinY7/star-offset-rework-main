@@ -14,7 +14,7 @@ import "./login.css";
 // Views: login | forgotId | forgotPw | sent | checking | reset | badlink.   One centred card, no page scroll.
 // Icons are small inline SVGs (the app-wide Icon set is emoji based).
 
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 const YEAR = new Date().getFullYear();
 
 const GLYPHS = {

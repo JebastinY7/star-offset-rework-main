@@ -5,7 +5,7 @@ import Icon from "../components/Icon";
 import "./settings.css"; // shared panel / form / password-rule styles
 import "./profile.css";
 
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 const ROLE_LABEL = { admin: "Admin", manager: "Manager", staff: "Staff" };
 
 // one banner per card; success clears itself

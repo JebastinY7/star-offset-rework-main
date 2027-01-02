@@ -6,7 +6,7 @@ import { InfoIcon, UserIcon } from "../components/AuthIcons";
 import Icon from "../components/Icon";
 import PasswordField from "../components/PasswordField";
 
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 const RESEND_SECONDS = 30;  // same as the server
 
 // "Forgot password?" in three steps:

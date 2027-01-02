@@ -27,6 +27,8 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 
 from pricing.models import (DeliveryType, DigitalCategory, DigitalGSM, DigitalLamination,
                             DigitalPrice, DigitalProduct, Category, PriceRule, Size, Variant)
@@ -1522,7 +1524,11 @@ def whatsapp_chat(request, phone):
 
 
 
-MIN_PASSWORD_LEN = 6
+# Shared Shop/Vendor password minimum
+MIN_PASSWORD_LEN = 8
+
+# Admin application password minimum
+ADMIN_MIN_PASSWORD_LEN = 8
 
 
 def get_setting():
@@ -1608,8 +1614,14 @@ def settings_admin_password(request):
         return Response({"error": "Current password is incorrect"}, status=400)
     if new != confirm:
         return Response({"error": "Passwords do not match"}, status=400)
-    if len(new) < MIN_PASSWORD_LEN:
-        return Response({"error": f"Password must be at least {MIN_PASSWORD_LEN} characters"}, status=400)
+    if len(new) < ADMIN_MIN_PASSWORD_LEN:
+        return Response({"error": f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters"}, status=400)
+
+    try:
+        validate_password(new, user=request.user)
+    except ValidationError as exc:
+        return Response({"error": " ".join(exc.messages)}, status=400)
+
     request.user.set_password(new)
     request.user.save()
     update_session_auth_hash(request, request.user)  # stay logged in
@@ -1624,8 +1636,14 @@ def settings_staff(request):
         password = request.data.get("password") or ""
         if not username or not password:
             return Response({"error": "Username and password required"}, status=400)
-        if len(password) < MIN_PASSWORD_LEN:
-            return Response({"error": f"Password must be at least {MIN_PASSWORD_LEN} characters"}, status=400)
+        if len(password) < ADMIN_MIN_PASSWORD_LEN:
+            return Response({"error": f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters"}, status=400)
+
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            return Response({"error": " ".join(exc.messages)}, status=400)
+
         if User.objects.filter(username__iexact=username).exists():
             return Response({"error": "Username already exists"}, status=400)
         User.objects.create_user(username=username, password=password, is_staff=True)
@@ -1663,8 +1681,14 @@ def settings_staff_password(request, pk):
     except User.DoesNotExist:
         return Response({"error": "Staff not found"}, status=404)
     new = request.data.get("new_password") or ""
-    if len(new) < MIN_PASSWORD_LEN:
-        return Response({"error": f"Password must be at least {MIN_PASSWORD_LEN} characters"}, status=400)
+    if len(new) < ADMIN_MIN_PASSWORD_LEN:
+        return Response({"error": f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters"}, status=400)
+
+    try:
+        validate_password(new, user=staff)
+    except ValidationError as exc:
+        return Response({"error": " ".join(exc.messages)}, status=400)
+
     staff.set_password(new)
     staff.save()
     return Response({"ok": True})

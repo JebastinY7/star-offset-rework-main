@@ -167,6 +167,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+PASSWORD_RESET_TIMEOUT = 600  # 10 minutes
 
 # Internationalization
 # https://docs.djangoproject.com/en/4.2/topics/i18n/

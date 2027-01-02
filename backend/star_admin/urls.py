@@ -4,10 +4,6 @@ from . import views
 urlpatterns = [
     path('', views.admin_login, name='admin_login'),
     path('staff-login/', views.staff_login, name="staff_login"),
-    path('forgot-password/', views.forgot_password, name='forgot_password'),
-    path('verify-otp/', views.verify_otp, name='verify_otp'),
-    path('resend-otp/', views.resend_otp, name='resend_otp'),
-    path('reset-password/', views.reset_password, name='reset_password'),
     path('change-staff-password/<int:staff_id>/', views.settings, name='change_staff_password'),
     path('delete-staff/<int:staff_id>/', views.delete_staff, name='delete_staff'),
     path('dashboard/', views.dashboard, name='dashboard'),

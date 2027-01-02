@@ -12,7 +12,7 @@ import Pagination from "../components/Pagination";
 //   /settings?tab=shops&view=detail&id=3 read-only details
 
 const PAGE_SIZE = 10; // same default as the server
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 const SHOP_TYPES = [["retail", "Retail Shop"], ["wholesale", "Wholesale"], ["press", "Printing Press"], ["stationery", "Stationery Shop"], ["other", "Other"]];
 const TYPE_LABEL = Object.fromEntries(SHOP_TYPES);
 

@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import random
 import time
 import traceback
 import mimetypes
@@ -10,11 +9,8 @@ from decimal import Decimal, InvalidOperation
 from django.utils.timezone import now
 from django.db import transaction
 from django.db.models import Max
-from django.conf import settings as django_settings
-from django.core.mail import send_mail
 from django.contrib.auth.models import User
 from django.contrib.auth import update_session_auth_hash
-from .models import PasswordResetOTP
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
@@ -152,169 +148,7 @@ def staff_login(request):
     
     return render(request, "staff_login.html")
 
-# Forgot Password
-def forgot_password(request):
-    if request.method == "POST":
-        email = (request.POST.get("email") or "").lower().strip()
 
-        if not email:
-            return render(request, 'forgot.html', {
-                'error': 'Please enter your email'
-            })
-
-        try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
-            return render(request, 'forgot.html', {
-                'success': 'Enter a registered email'
-            })
-        
-        last_otp = PasswordResetOTP.objects.filter(user=user).last()
-        if last_otp and timezone.now() - last_otp.created_at < timedelta(seconds=30):
-            return render(request, 'forgot.html', {
-                'error': 'Please wait before requesting OTP again'
-            })
-        
-        PasswordResetOTP.objects.filter(user=user).delete()
-        
-        otp = str(random.randint(100000, 999999))
-        PasswordResetOTP.objects.create(user=user, otp=otp)
-
-    
-        send_mail (
-            'Your OTP Code',
-            f'Your OTP is {otp}',
-            django_settings.EMAIL_HOST_USER,
-            [email],
-            fail_silently=False
-        )
-            
-
-        request.session['reset_email'] = email
-
-        return redirect('verify_otp')
-    
-    return render(request, 'forgot.html')
-
-# OTP Verification
-
-MAX_OTP_ATTEMPTS = 5
-
-def verify_otp(request):
-    if request.method == "POST":
-        otp = request.POST.get("otp")
-        email = request.session.get('reset_email')
-
-        if not email:
-            return redirect('/')
-        
-        try:
-            user = User.objects.get(username=email)
-        except User.DoesNotExist:
-            return redirect('/')
-        
-        valid_otp = PasswordResetOTP.objects.filter(user=user).last()
-
-        if not valid_otp:
-            return render(request, 'verify_otp.html', {
-                'error': 'OTP expired. Request new one'
-            })
-        
-        if valid_otp.otp != otp:
-            valid_otp.attempts += 1
-            valid_otp.save()
-
-            if valid_otp.attempts >= MAX_OTP_ATTEMPTS:
-                valid_otp.delete()
-                return render(request, 'verify_otp.html', {
-                    'error': 'Too many wrong attempts. Request new OTP'
-                })
-            
-            return render(request, 'verify_otp.html', {
-                'error': f'Invalid OTP. {MAX_OTP_ATTEMPTS - valid_otp.attempts} attempts left'
-            })
-        
-        valid_otp.delete()
-        return redirect('reset_password')
-    
-    return render(request, 'verify_otp.html')
-
-
-# Reset Password
-def reset_password(request):
-    email = request.session.get('reset_email')
-
-    if not email:
-        return redirect('/')
-    
-    try:
-        user = User.objects.get(username=email)
-    except User.DoesNotExist:
-        return redirect('/')
-    
-    if request.method == "POST":
-        password = request.POST.get("password")
-        confirm_password = request.POST.get("confirm_password")
-
-        if not password or not confirm_password:
-            return render(request, 'reset_password.html', {
-                'error': 'All fields are required'
-            })
-        
-        if password != confirm_password:
-            return render(request, 'reset_password.html', {
-                'error': 'Passwords do not match'
-            })
-        
-        if len(password) < 6:
-            return render(request, 'reset_password.html', {
-                'error': 'Password must be at least 6 characters'
-            })
-        
-        user.set_password(password)
-        user.save()
-
-        if 'reset_email' in request.session:
-            del request.session['reset_email']
-        
-        messages.success(request, "Password updated successfully. Please login")
-
-        return redirect('/')
-    
-    return render(request, 'reset_password.html')
-
-# Re-send OTP
-def resend_otp(request):
-    email = request.session.get('reset_email')
-
-    if not email:
-        return redirect('forgot_password')
-    
-    try:
-        user = User.objects.get(username=email)
-    except User.DoesNotExist:
-        return redirect('forgot_password')
-    
-    last_otp = PasswordResetOTP.objects.filter(user=user).last()
-    if last_otp and timezone.now() - last_otp.created_at < timedelta(seconds=30):
-        return render(request, 'verify_otp.html', {
-            'errorr': 'Please wait 30 seconds before requesting a new OTP'
-        })
-    
-    PasswordResetOTP.objects.filter(user=user).delete()
-
-    otp = str(random.randint(100000, 999999))
-    PasswordResetOTP.objects.create(user=user, otp=otp)
-
-    send_mail(
-        'Your OTP Code',
-        f'Your new OTP is {otp}',
-        'shijujs1212@gmail.com',
-        [email],
-        fail_silently=False
-    )
-
-    return redirect('verify_otp')
 
 # Logout
 def admin_logout(request):
@@ -2270,9 +2104,9 @@ def update_password(request):
             messages.error(request, "New passwords do not match")
             return redirect('settings')
 
-        # 3️⃣ Optional: validation
-        if len(new) < 6:
-            messages.error(request, "Password must be at least 6 characters")
+        # 3. Password length validation
+        if len(new) < 8:
+            messages.error(request, "Password must be at least 8 characters")
             return redirect('settings')
 
         # 4️⃣ Set new password

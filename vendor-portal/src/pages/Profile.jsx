@@ -6,7 +6,7 @@ import Icon from "../components/Icon";
 import PasswordField from "../components/PasswordField";
 import "../profile.css";
 
-const MIN = 6; // same minimum as the server
+const MIN = 8; // same minimum as the server
 
 export default function Profile() {
   const { vendor } = useAuth();

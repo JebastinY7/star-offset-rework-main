@@ -6,7 +6,7 @@ import Icon from "../components/Icon";
 import PasswordField from "../components/PasswordField";
 
 // Target of the invitation link: /setup-password/:uid/:token
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 
 export default function SetPassword() {
   const { uid, token } = useParams();

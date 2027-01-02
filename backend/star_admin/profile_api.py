@@ -12,9 +12,11 @@ from django.contrib.auth import update_session_auth_hash
 from django.db import IntegrityError, transaction
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .api_views import MIN_PASSWORD_LEN, user_payload
+from .api_views import ADMIN_MIN_PASSWORD_LEN, user_payload
 from .models import StaffProfile
 from .settings_api import EMAIL_NEEDED, _clean_email, _clean_name, _clean_phone, _split_name
 
@@ -92,10 +94,15 @@ def profile_password(request):
         return Response({"error": "Current password is incorrect"}, status=400)
     if new != confirm:
         return Response({"error": "Passwords do not match"}, status=400)
-    if len(new) < MIN_PASSWORD_LEN:
-        return Response({"error": f"Password must be at least {MIN_PASSWORD_LEN} characters"}, status=400)
+    if len(new) < ADMIN_MIN_PASSWORD_LEN:
+        return Response({"error": f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters"}, status=400)
     if len(new) > MAX_PASSWORD_LEN:
         return Response({"error": f"Password can be at most {MAX_PASSWORD_LEN} characters"}, status=400)
+    try:
+        validate_password(new, user=user)
+    except ValidationError as exc:
+        return Response({"error": " ".join(exc.messages)}, status=400)
+
     user.set_password(new)
     user.save()
     update_session_auth_hash(request, user)  # stay signed in

@@ -31,8 +31,10 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 
-from .api_views import MIN_PASSWORD_LEN, IsSuperuser
+from .api_views import ADMIN_MIN_PASSWORD_LEN, IsSuperuser
 from .models import ActivityLog, StaffActivity, StaffProfile, user_role
 
 NAME_MAX = 100
@@ -196,8 +198,12 @@ def settings_staff(request):
             raise ValueError(EMAIL_NEEDED)
         if not password:
             raise ValueError("Password required")
-        if len(password) < MIN_PASSWORD_LEN:
-            raise ValueError(f"Password must be at least {MIN_PASSWORD_LEN} characters")
+        if len(password) < ADMIN_MIN_PASSWORD_LEN:
+            raise ValueError(f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters")
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            raise ValueError(" ".join(exc.messages))
     except ValueError as e:
         return Response({"error": str(e)}, status=400)
 
@@ -294,8 +300,12 @@ def settings_staff_password(request, pk):
     if staff.pk == request.user.pk:
         return Response({"error": SELF_MSG}, status=400)
     new = request.data.get("new_password") or ""
-    if len(new) < MIN_PASSWORD_LEN:
-        return Response({"error": f"Password must be at least {MIN_PASSWORD_LEN} characters"}, status=400)
+    if len(new) < ADMIN_MIN_PASSWORD_LEN:
+        return Response({"error": f"Password must be at least {ADMIN_MIN_PASSWORD_LEN} characters"}, status=400)
+    try:
+        validate_password(new, user=staff)
+    except ValidationError as exc:
+        return Response({"error": " ".join(exc.messages)}, status=400)
     staff.set_password(new)
     staff.save()
     return Response({"ok": True})

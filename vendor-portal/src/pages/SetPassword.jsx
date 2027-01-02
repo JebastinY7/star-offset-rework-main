@@ -4,7 +4,7 @@ import api, { errorText } from "../api";
 import AuthShell from "../components/AuthShell";
 import PasswordField from "../components/PasswordField";
 
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 
 // opened from the e-mailed link: the vendor chooses their own password
 export default function SetPassword() {

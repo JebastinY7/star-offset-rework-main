@@ -11,7 +11,7 @@ import "./settings.css";
 
 // Settings = left menu + one panel (admin only). The open section lives in the URL: /settings?tab=staff
 
-const MIN_PASSWORD_LEN = 6; // same rule as the server
+const MIN_PASSWORD_LEN = 8; // same rule as the server
 const ROLES = [["admin", "Admin"], ["manager", "Manager"], ["staff", "Staff"]];
 const ROLE_LABEL = Object.fromEntries(ROLES);
 const SECTIONS = [
